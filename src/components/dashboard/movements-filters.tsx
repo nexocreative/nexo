@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Filter } from "lucide-react";
+import { Filter, Loader2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { FormSelect } from "@/components/dashboard/form-select";
@@ -22,6 +22,7 @@ export function MovementsFilters({
   const params = useSearchParams();
   const categories = useCategories();
   const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const [isPending, startTransition] = React.useTransition();
 
   const type = params.get("type") ?? "all";
   const category = params.get("category") ?? "";
@@ -31,7 +32,9 @@ export function MovementsFilters({
     const next = new URLSearchParams(params.toString());
     if (value === null || value === "") next.delete(key);
     else next.set(key, value);
-    router.push(`${pathname}?${next.toString()}`);
+    startTransition(() => {
+      router.push(`${pathname}?${next.toString()}`);
+    });
   }
 
   const types = [
@@ -60,17 +63,21 @@ export function MovementsFilters({
           ))}
         </div>
 
-        <button
-          onClick={() => setFiltersOpen(true)}
-          aria-label="Filtros"
-          className={cn(
-            "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors sm:hidden",
-            category ? "border-primary/40 bg-accent text-accent-foreground" : "border-border bg-card text-foreground",
-          )}
-        >
-          <Filter className="h-4 w-4" />
-          {category && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />}
-        </button>
+        <div className="flex items-center gap-2">
+          {isPending && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Cargando" />}
+
+          <button
+            onClick={() => setFiltersOpen(true)}
+            aria-label="Filtros"
+            className={cn(
+              "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors sm:hidden",
+              category ? "border-primary/40 bg-accent text-accent-foreground" : "border-border bg-card text-foreground",
+            )}
+          >
+            <Filter className="h-4 w-4" />
+            {category && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />}
+          </button>
+        </div>
       </div>
 
       <div className="hidden gap-2 sm:flex sm:ml-auto">
