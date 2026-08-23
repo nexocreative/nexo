@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, PiggyBank, Plus, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, PiggyBank, Plus } from "lucide-react";
 import { requireUserId, getMovements } from "@/lib/data/queries";
 import { getUserPlan } from "@/lib/billing";
 import { MovementsFilters } from "@/components/dashboard/movements-filters";
 import { MovementsList, type MovementRow } from "@/components/dashboard/movements-list";
 import { RecurringManager, type RecItem } from "@/components/dashboard/recurring-manager";
 import { ExportCsvButton } from "@/components/dashboard/export-csv-button";
+import { PlusUpsellBanner } from "@/components/dashboard/plus-upsell-banner";
 import { formatEUR } from "@/lib/format";
 import { PALETTE } from "@/lib/constants";
 
@@ -72,13 +73,10 @@ export default async function MovimientosPage({
   return (
     <div className="space-y-6">
       {plan === "free" && (
-        <Link
-          href="/dashboard/plus"
-          className="flex items-center gap-2 rounded-2xl border border-primary/30 bg-accent/40 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent/60"
-        >
-          <Sparkles className="h-4 w-4 shrink-0" style={{ color: PALETTE.lilaInk }} />
-          Ves los últimos 3 meses de historial · Hazte Plus para ver todo tu historial
-        </Link>
+        <PlusUpsellBanner
+          storageKey="plus-banner-movimientos"
+          text="Ves los últimos 3 meses de historial. Hazte Plus para ver todo tu historial"
+        />
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-3">

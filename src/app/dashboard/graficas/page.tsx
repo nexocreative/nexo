@@ -1,10 +1,10 @@
-import Link from "next/link";
-import { TrendingDown, TrendingUp, Target, Sparkles } from "lucide-react";
+import { TrendingDown, TrendingUp, Target } from "lucide-react";
 import { requireUserId, getCharts } from "@/lib/data/queries";
 import { getUserPlan, FREE_LIMITS } from "@/lib/billing";
 import { IncomeExpenseBars } from "@/components/charts/income-expense-bars";
 import { CategoryDonut } from "@/components/charts/category-donut";
 import { TrendLine } from "@/components/charts/trend-line";
+import { PlusUpsellBanner } from "@/components/dashboard/plus-upsell-banner";
 import { formatEUR } from "@/lib/format";
 import { PALETTE } from "@/lib/constants";
 
@@ -20,13 +20,10 @@ export default async function GraficasPage() {
   return (
     <div className="space-y-6">
       {plan === "free" && (
-        <Link
-          href="/dashboard/plus"
-          className="flex items-center gap-2 rounded-2xl border border-primary/30 bg-accent/40 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent/60"
-        >
-          <Sparkles className="h-4 w-4 shrink-0" style={{ color: PALETTE.lilaInk }} />
-          Ves los últimos 3 meses en tus gráficas · Hazte Plus para ver los últimos 12 meses
-        </Link>
+        <PlusUpsellBanner
+          storageKey="plus-banner-graficas"
+          text="Ves los últimos 3 meses en tus gráficas. Hazte Plus para ver los últimos 12 meses"
+        />
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">

@@ -538,7 +538,7 @@ function ActiveCard({ vac }: { vac: ActiveVac }) {
     try {
       const res = await closeVacation(vac.id);
       if (res.ok) {
-        toast.success("Viaje cerrado · total añadido a movimientos generales");
+        toast.success("Viaje cerrado. Total añadido a movimientos generales");
         router.refresh();
       } else toast.error(res.error);
     } catch {
@@ -752,7 +752,7 @@ function AddExpenseCard({
       if (d.categoria) setCategory(d.categoria);
       if (d.fecha) setDate(d.fecha);
       setDetected(true);
-      toast.success("Ticket analizado · revisa los datos");
+      toast.success("Ticket analizado. Revisa los datos");
     } catch {
       if (mountedRef.current) toast.error("Error de conexión al analizar el ticket");
     } finally {

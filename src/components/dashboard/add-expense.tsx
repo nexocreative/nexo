@@ -193,7 +193,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
       if (d.fecha) setDate(d.fecha);
       setReceiptPath(json.receiptPath ?? null);
       setDetected(true);
-      toast.success("Ticket analizado con IA · revisa los datos");
+      toast.success("Ticket analizado con IA. Revisa los datos");
     } catch {
       if (mountedRef.current) toast.error("Error de conexión al analizar el ticket");
     } finally {

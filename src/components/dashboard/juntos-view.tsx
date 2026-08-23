@@ -217,7 +217,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
       if (d.importe) setGastoAmount(String(d.importe));
       if (d.fecha) setGastoDate(d.fecha);
       setGastoDetected(true);
-      toast.success("Ticket analizado con IA · revisa los datos");
+      toast.success("Ticket analizado con IA. Revisa los datos");
     } catch {
       if (gastoMountedRef.current) toast.error("Error de conexión al analizar el ticket");
     } finally {
@@ -650,7 +650,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
                           <Mic className="h-4 w-4" />
                         </span>
                       )}
-                      <p className="text-xs font-medium text-foreground">Detectado con IA · revisa los datos antes de guardar</p>
+                      <p className="text-xs font-medium text-foreground">Detectado con IA. Revisa los datos antes de guardar</p>
                     </div>
                   )}
                   <input
