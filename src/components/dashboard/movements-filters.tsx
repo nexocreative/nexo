@@ -125,10 +125,10 @@ export function MovementsFilters({
               <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Mes</label>
               <div className="mt-1.5">
                 <MonthYearPicker
+                  variant="inline"
                   value={month ?? ""}
                   onValueChange={(v) => setParam("month", v)}
                   options={monthOptions}
-                  className="w-full justify-between rounded-xl py-2.5"
                 />
               </div>
             </div>
