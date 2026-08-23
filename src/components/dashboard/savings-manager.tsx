@@ -23,6 +23,7 @@ import {
 import { SavingsBars } from "@/components/charts/savings-bars";
 import { DatePicker } from "@/components/ui/date-picker";
 import { FormSelect } from "@/components/dashboard/form-select";
+import { MonthYearPicker } from "@/components/dashboard/month-year-picker";
 import { formatEUR } from "@/lib/format";
 import { PALETTE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -214,11 +215,11 @@ function MonthlyTable({
           <p className="text-xs text-muted-foreground">Cuánto has ahorrado por categoría en el mes elegido.</p>
         </div>
         <div className="w-full sm:w-auto">
-          <FormSelect
+          <MonthYearPicker
             value={month}
             onValueChange={setMonth}
-            options={months.map((m) => ({ value: m.value, label: m.label, className: "capitalize" }))}
-            className="font-semibold capitalize sm:w-auto"
+            options={months}
+            className="w-full justify-between sm:w-auto sm:justify-start"
           />
         </div>
       </div>
@@ -529,7 +530,7 @@ function ContributeDialog({
     for (let i = 0; i < 12; i++) {
       const m = new Date(d.getFullYear(), d.getMonth() - i, 1);
       const value = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`;
-      out.push({ value, label: m.toLocaleDateString("es-ES", { month: "long", year: "numeric" }) });
+      out.push({ value, label: value });
     }
     return out;
   }, []);
@@ -592,11 +593,11 @@ function ContributeDialog({
             <div className="flex-1">
               <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Mes</label>
               <div className="mt-1.5">
-                <FormSelect
+                <MonthYearPicker
                   value={month}
                   onValueChange={setMonth}
-                  options={months.map((m) => ({ value: m.value, label: m.label, className: "capitalize" }))}
-                  className="capitalize"
+                  options={months}
+                  className="w-full justify-between rounded-xl py-2.5"
                 />
               </div>
             </div>

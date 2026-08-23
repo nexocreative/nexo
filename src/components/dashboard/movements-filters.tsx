@@ -6,6 +6,7 @@ import { Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { FormSelect } from "@/components/dashboard/form-select";
+import { MonthYearPicker } from "@/components/dashboard/month-year-picker";
 import { useCategories } from "@/components/dashboard/categories-provider";
 import { cn } from "@/lib/utils";
 
@@ -97,18 +98,12 @@ export function MovementsFilters({
           </SelectContent>
         </Select>
 
-        <Select value={month} onValueChange={(v) => setParam("month", v)}>
-          <SelectTrigger className="h-auto min-w-0 flex-1 gap-2 rounded-full border border-border bg-card py-2 pl-4 pr-3 text-sm font-semibold text-foreground shadow-none focus:ring-0 sm:w-auto sm:flex-none">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {monthOptions.map((m) => (
-              <SelectItem key={m.value} value={m.value}>
-                {m.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <MonthYearPicker
+          value={month ?? ""}
+          onValueChange={(v) => setParam("month", v)}
+          options={monthOptions}
+          className="min-w-0 flex-1 py-2 sm:w-auto sm:flex-none"
+        />
       </div>
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
@@ -129,7 +124,12 @@ export function MovementsFilters({
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Mes</label>
               <div className="mt-1.5">
-                <FormSelect value={month} onValueChange={(v) => setParam("month", v)} options={monthOptions} />
+                <MonthYearPicker
+                  value={month ?? ""}
+                  onValueChange={(v) => setParam("month", v)}
+                  options={monthOptions}
+                  className="w-full justify-between rounded-xl py-2.5"
+                />
               </div>
             </div>
           </div>
