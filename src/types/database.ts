@@ -137,6 +137,8 @@ export interface GrupoMiembro {
   email: string | null;
 }
 
+export type GrupoGastoTipo = "repartido" | "bote";
+
 export interface GrupoGasto {
   id: string;
   grupo_id: string;
@@ -145,6 +147,8 @@ export interface GrupoGasto {
   amount: number;
   occurred_at: string;
   created_at: string;
+  /** "bote": gasto cubierto por un fondo común, no genera deuda entre miembros. */
+  tipo: GrupoGastoTipo;
 }
 
 export interface GrupoGastoParte {

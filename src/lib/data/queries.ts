@@ -12,6 +12,7 @@ import type {
   Profile,
   GruposData,
   GrupoConDetalle,
+  GrupoGasto,
   GrupoMiembro,
   GrupoBalance,
   GrupoInvite,
@@ -1020,6 +1021,7 @@ export async function getGrupos(userId: string): Promise<GruposData> {
     amount: number;
     occurred_at: string;
     created_at: string;
+    tipo: GrupoGasto["tipo"];
   }[];
 
   let partes: {

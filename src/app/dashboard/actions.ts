@@ -1154,7 +1154,11 @@ const grupoGastoSchema = z.object({
   amount: z.coerce.number().positive("El importe debe ser mayor que 0"),
   occurredAt: z.string().optional(),
   paidBy: z.string().uuid(),
-  participantIds: z.array(z.string().uuid()).min(1, "Debe haber al menos un participante"),
+  tipo: z.enum(["repartido", "bote"]).default("repartido"),
+  participantIds: z.array(z.string().uuid()).default([]),
+}).refine((d) => d.tipo === "bote" || d.participantIds.length > 0, {
+  message: "Debe haber al menos un participante",
+  path: ["participantIds"],
 });
 
 export async function addGrupoGasto(input: unknown): Promise<ActionResult> {
@@ -1181,23 +1185,29 @@ export async function addGrupoGasto(input: unknown): Promise<ActionResult> {
       description: d.description,
       amount: d.amount,
       occurred_at: d.occurredAt || new Date().toISOString().slice(0, 10),
+      tipo: d.tipo,
     })
     .select("id")
     .single();
   if (e1 || !gasto) return { ok: false, error: e1?.message ?? "Error al crear el gasto" };
 
-  const partePorPersona = Math.round((d.amount / d.participantIds.length) * 100) / 100;
-  const partes = d.participantIds.map((pid, i) => ({
-    gasto_id: gasto.id,
-    user_id: pid,
-    // El último participante absorbe el redondeo
-    amount: i === d.participantIds.length - 1
-      ? Math.round((d.amount - partePorPersona * (d.participantIds.length - 1)) * 100) / 100
-      : partePorPersona,
-  }));
+  // Un gasto "del bote" ya está cubierto por un fondo común: no se reparte
+  // entre participantes ni genera deuda.
+  let partes: { gasto_id: string; user_id: string; amount: number }[] = [];
+  if (d.tipo === "repartido") {
+    const partePorPersona = Math.round((d.amount / d.participantIds.length) * 100) / 100;
+    partes = d.participantIds.map((pid, i) => ({
+      gasto_id: gasto.id,
+      user_id: pid,
+      // El último participante absorbe el redondeo
+      amount: i === d.participantIds.length - 1
+        ? Math.round((d.amount - partePorPersona * (d.participantIds.length - 1)) * 100) / 100
+        : partePorPersona,
+    }));
 
-  const { error: e2 } = await supabaseAdmin().from("grupo_gasto_partes").insert(partes);
-  if (e2) return { ok: false, error: e2.message };
+    const { error: e2 } = await supabaseAdmin().from("grupo_gasto_partes").insert(partes);
+    if (e2) return { ok: false, error: e2.message };
+  }
 
   await notifyGrupoGasto({
     grupoId: d.grupoId,

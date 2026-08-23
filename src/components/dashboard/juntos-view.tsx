@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -18,6 +19,14 @@ import {
   Pencil,
   Palmtree,
   Handshake,
+  Camera,
+  Mic,
+  PenLine,
+  Loader2,
+  Square,
+  Upload,
+  Lock,
+  Info,
 } from "lucide-react";
 import {
   createGrupo,
@@ -36,7 +45,17 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { upgradeToast } from "@/lib/upgrade-toast";
 import { PALETTE } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { AiTrial } from "@/components/dashboard/add-expense";
 import type { GruposData, GrupoConDetalle } from "@/types/database";
+
+type GastoMethod = "manual" | "voice" | "photo";
+
+const gastoMethods: { key: GastoMethod; title: string; icon: typeof Camera; bg: string; fg: string }[] = [
+  { key: "manual", title: "Manual", icon: PenLine, bg: PALETTE.peachSoft, fg: PALETTE.peachInk },
+  { key: "voice", title: "Por voz", icon: Mic, bg: PALETTE.lilaSoft, fg: PALETTE.lilaInk },
+  { key: "photo", title: "Ticket", icon: Camera, bg: PALETTE.mintSoft, fg: PALETTE.mintInk },
+];
 
 const EPS = 0.01;
 /** Color de texto de un balance: verde si le deben, melocotón si debe, gris si está exactamente en paz. */
@@ -59,6 +78,7 @@ function balanceFillColor(net: number): string {
 interface Props {
   data: GruposData;
   currentUserId: string;
+  aiTrial?: AiTrial;
 }
 
 function fmtDay(iso: string) {
@@ -88,6 +108,25 @@ function Avatar({ name, email }: { name: string | null; email: string | null }) 
   );
 }
 
+/** Sustituye la captura por voz/ticket cuando ya no quedan pruebas gratis de IA. */
+function GastoAiLocked() {
+  return (
+    <div className="rounded-2xl border border-dashed border-primary/30 bg-accent/40 p-6 text-center">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl" style={{ backgroundColor: PALETTE.lilaSoft, color: PALETTE.lilaInk }}>
+        <Lock className="h-5 w-5" />
+      </span>
+      <p className="mt-3 text-sm font-semibold text-foreground">Has usado tus pruebas gratis</p>
+      <p className="mt-1 text-xs text-muted-foreground">Hazte Nexo Plus para usarlo sin límite.</p>
+      <Link
+        href="/dashboard/plus"
+        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+      >
+        Ver Nexo Plus
+      </Link>
+    </div>
+  );
+}
+
 // ─── Vista detalle de un grupo ────────────────────────────────────────────────
 
 /**
@@ -96,7 +135,7 @@ function Avatar({ name, email }: { name: string | null; email: string | null }) 
  * "En conjunto" (dentro de GrupoDetail) como en la pestaña "Saldos" de
  * vacaciones, cuando un viaje está vinculado a un grupo.
  */
-export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; currentUserId: string }) {
+export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDetalle; currentUserId: string; aiTrial?: AiTrial }) {
   const router = useRouter();
   const [showInvite, setShowInvite] = React.useState(false);
   const [inviteEmail, setInviteEmail] = React.useState("");
@@ -116,7 +155,127 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
   const [gastoDate, setGastoDate] = React.useState(new Date().toISOString().slice(0, 10));
   const [gastoPaidBy, setGastoPaidBy] = React.useState(currentUserId);
   const [gastoParticipants, setGastoParticipants] = React.useState<string[]>(acceptedIds);
+  const [gastoTipo, setGastoTipo] = React.useState<"repartido" | "bote">("repartido");
   const [addingGasto, setAddingGasto] = React.useState(false);
+
+  // Captura por voz/ticket para añadir gasto
+  const [gastoMethod, setGastoMethod] = React.useState<GastoMethod>("manual");
+  const [gastoDetected, setGastoDetected] = React.useState(false);
+  const [gastoAnalyzing, setGastoAnalyzing] = React.useState(false);
+  const [gastoPreview, setGastoPreview] = React.useState<string | null>(null);
+  const [gastoRecording, setGastoRecording] = React.useState(false);
+  const gastoFileRef = React.useRef<HTMLInputElement>(null);
+  const gastoMediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const gastoChunksRef = React.useRef<Blob[]>([]);
+  const gastoMountedRef = React.useRef(true);
+  const gastoPreviewUrlRef = React.useRef<string | null>(null);
+
+  // Libera el micrófono/preview si el componente se desmonta a media captura.
+  React.useEffect(() => {
+    return () => {
+      gastoMountedRef.current = false;
+      const mr = gastoMediaRecorderRef.current;
+      if (mr && mr.state !== "inactive") mr.stream.getTracks().forEach((t) => t.stop());
+      if (gastoPreviewUrlRef.current) URL.revokeObjectURL(gastoPreviewUrlRef.current);
+    };
+  }, []);
+
+  function pickGastoMethod(m: GastoMethod) {
+    setGastoMethod(m);
+    setGastoDetected(false);
+    setGastoPreview(null);
+    setGastoRecording(false);
+  }
+
+  function resetGastoCapture() {
+    setGastoMethod("manual");
+    setGastoDetected(false);
+    setGastoPreview(null);
+    setGastoRecording(false);
+    setGastoTipo("repartido");
+  }
+
+  async function analyzeGastoPhoto(file: File) {
+    if (gastoPreviewUrlRef.current) URL.revokeObjectURL(gastoPreviewUrlRef.current);
+    const url = URL.createObjectURL(file);
+    gastoPreviewUrlRef.current = url;
+    setGastoPreview(url);
+    setGastoAnalyzing(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/ticket", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!gastoMountedRef.current) return;
+      if (!res.ok) {
+        if (json.upgradeRequired) upgradeToast(json.error, router);
+        else toast.error(json.error ?? "No se pudo analizar el ticket");
+        return;
+      }
+      const d = json.data;
+      if (d.comercio) setGastoDesc(d.comercio);
+      if (d.importe) setGastoAmount(String(d.importe));
+      if (d.fecha) setGastoDate(d.fecha);
+      setGastoDetected(true);
+      toast.success("Ticket analizado con IA · revisa los datos");
+    } catch {
+      if (gastoMountedRef.current) toast.error("Error de conexión al analizar el ticket");
+    } finally {
+      if (gastoMountedRef.current) setGastoAnalyzing(false);
+    }
+  }
+
+  async function startGastoRecording() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+      const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      gastoChunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data.size > 0) gastoChunksRef.current.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        analyzeGastoVoice(new Blob(gastoChunksRef.current, { type: mr.mimeType || "audio/webm" }));
+      };
+      gastoMediaRecorderRef.current = mr;
+      mr.start();
+      setGastoRecording(true);
+    } catch {
+      toast.error("No se pudo acceder al micrófono. Revisa los permisos.");
+    }
+  }
+
+  function stopGastoRecording() {
+    gastoMediaRecorderRef.current?.stop();
+    setGastoRecording(false);
+  }
+
+  async function analyzeGastoVoice(blob: Blob) {
+    setGastoAnalyzing(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", blob, "audio.webm");
+      const res = await fetch("/api/voice", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!gastoMountedRef.current) return;
+      if (!res.ok) {
+        if (json.upgradeRequired) upgradeToast(json.error, router);
+        else toast.error(json.error ?? "No se pudo procesar la voz");
+        return;
+      }
+      const d = json.data;
+      if (d.comercio) setGastoDesc(d.comercio);
+      if (d.importe) setGastoAmount(String(d.importe));
+      if (d.fecha) setGastoDate(d.fecha);
+      setGastoDetected(true);
+      toast.success(`Entendido: "${json.transcript}"`);
+    } catch {
+      if (gastoMountedRef.current) toast.error("Error de conexión al procesar la voz");
+    } finally {
+      if (gastoMountedRef.current) setGastoAnalyzing(false);
+    }
+  }
+
+  const showGastoCapture = gastoMethod !== "manual" && !gastoDetected;
 
   // Si se acepta un nuevo miembro (o alguien deja el grupo) mientras el
   // formulario de gasto sigue abierto, se resincroniza la lista de
@@ -159,7 +318,8 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
   }
 
   async function handleAddGasto() {
-    if (!gastoDesc.trim() || gastoParticipants.length === 0) return;
+    if (!gastoDesc.trim()) return;
+    if (gastoTipo === "repartido" && gastoParticipants.length === 0) return;
     // El input tiene min="0.01", pero al no ir dentro de un <form> con submit
     // esa validación nativa no se aplica: se comprueba aquí a mano.
     if (!(Number(gastoAmount) > 0)) { toast.error("Indica un importe válido"); return; }
@@ -171,7 +331,8 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
         amount: Number(gastoAmount),
         occurredAt: gastoDate,
         paidBy: gastoPaidBy,
-        participantIds: gastoParticipants,
+        tipo: gastoTipo,
+        participantIds: gastoTipo === "bote" ? [] : gastoParticipants,
       });
       if (res.ok) {
         toast.success("Gasto añadido");
@@ -181,6 +342,7 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
         setGastoPaidBy(currentUserId);
         setGastoParticipants(acceptedMembers.map((m) => m.user_id));
         setShowAddGasto(false);
+        resetGastoCapture();
         router.refresh();
       } else {
         toast.error(res.error);
@@ -241,14 +403,17 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
   const nonZeroBalances = grupo.balances.filter((b) => Math.abs(b.net) >= 0.01);
 
   const acceptedAll = grupo.members.filter((m) => m.status === "accepted");
-  const totalGastado = grupo.gastos.reduce((a, g) => a + g.amount, 0);
+  // Los gastos "del fondo común" no se reparten ni generan deuda: se
+  // excluyen del resumen de aportaciones y balances (solo aparecen en el listado).
+  const repartidoGastos = grupo.gastos.filter((g) => g.tipo !== "bote");
+  const totalGastado = repartidoGastos.reduce((a, g) => a + g.amount, 0);
 
   const memberStats = acceptedAll.map((m) => {
-    const paid = grupo.gastos
+    const paid = repartidoGastos
       .filter((g) => g.paid_by === m.user_id)
       .reduce((a, g) => a + g.amount, 0);
     // Lo que debería haber pagado = suma de sus partes en todos los gastos en que participa
-    const shouldPay = grupo.gastos
+    const shouldPay = repartidoGastos
       .flatMap((g) => g.partes)
       .filter((p) => p.user_id === m.user_id)
       .reduce((a, p) => a + p.amount, 0);
@@ -386,85 +551,223 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
         </div>
 
         {/* Modal añadir gasto */}
-        <Dialog open={showAddGasto} onOpenChange={setShowAddGasto}>
+        <Dialog
+          open={showAddGasto}
+          onOpenChange={(open) => { setShowAddGasto(open); if (!open) resetGastoCapture(); }}
+        >
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Añadir gasto</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <input
-                autoFocus
-                placeholder="Descripción"
-                value={gastoDesc}
-                onChange={(e) => setGastoDesc(e.target.value)}
-                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/50"
-              />
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  placeholder="Importe (€)"
-                  min="0.01"
-                  step="0.01"
-                  value={gastoAmount}
-                  onChange={(e) => setGastoAmount(e.target.value)}
-                  className="w-1/2 rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/50"
-                />
-                <DatePicker
-                  value={gastoDate}
-                  onChange={setGastoDate}
-                  showIcon={false}
-                  formatStr="d MMM"
-                  className="w-1/2 px-3 py-2"
-                />
+              {/* Selector de método */}
+              <div className="grid grid-cols-3 gap-2">
+                {gastoMethods.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={() => pickGastoMethod(m.key)}
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-center transition-colors ${
+                      gastoMethod === m.key ? "border-primary/50 ring-2 ring-primary/20" : "border-border bg-card"
+                    }`}
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: m.bg, color: m.fg }}>
+                      <m.icon className="h-4 w-4" />
+                    </span>
+                    <span className="text-xs font-semibold text-foreground">{m.title}</span>
+                  </button>
+                ))}
               </div>
-              <div className="relative">
-                <select
-                  value={gastoPaidBy}
-                  onChange={(e) => setGastoPaidBy(e.target.value)}
-                  className="w-full appearance-none rounded-xl border border-border bg-card py-2 pl-3 pr-10 text-sm outline-none focus:border-primary/50"
-                >
-                  {acceptedMembers.map((m) => (
-                    <option key={m.user_id} value={m.user_id}>
-                      {m.user_id === currentUserId
-                        ? "Yo"
-                        : (m.display_name ?? m.email ?? m.user_id)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Participan:</p>
-                <div className="flex flex-wrap gap-2">
-                  {acceptedMembers.map((m) => {
-                    const checked = gastoParticipants.includes(m.user_id);
-                    return (
-                      <button
-                        key={m.user_id}
-                        type="button"
-                        onClick={() => toggleParticipant(m.user_id)}
-                        className={`rounded-xl border px-3 py-1 text-xs font-medium transition-colors ${
-                          checked
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-border bg-card text-muted-foreground"
-                        }`}
-                      >
-                        {m.user_id === currentUserId ? "Yo" : (m.display_name ?? m.email)}
-                      </button>
-                    );
-                  })}
+
+              {showGastoCapture && gastoMethod === "photo" && aiTrial && aiTrial.ticket <= 0 ? (
+                <GastoAiLocked />
+              ) : showGastoCapture && gastoMethod === "photo" ? (
+                <div className="rounded-2xl border border-dashed border-primary/30 bg-accent/40 p-6 text-center">
+                  <input
+                    ref={gastoFileRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) analyzeGastoPhoto(f); }}
+                  />
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl" style={{ backgroundColor: PALETTE.mintSoft, color: PALETTE.mintInk }}>
+                    {gastoAnalyzing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
+                  </span>
+                  <p className="mt-3 text-sm font-semibold text-foreground">
+                    {gastoAnalyzing ? "Analizando el ticket con IA…" : "Sube o haz una foto del ticket"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">Extraemos comercio, importe y fecha.</p>
+                  <button
+                    type="button"
+                    onClick={() => gastoFileRef.current?.click()}
+                    disabled={gastoAnalyzing}
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                  >
+                    <Upload className="h-4 w-4" /> {gastoAnalyzing ? "Procesando…" : "Subir / hacer foto"}
+                  </button>
                 </div>
-              </div>
+              ) : showGastoCapture && gastoMethod === "voice" && aiTrial && aiTrial.voice <= 0 ? (
+                <GastoAiLocked />
+              ) : showGastoCapture && gastoMethod === "voice" ? (
+                <div className="rounded-2xl border border-dashed border-primary/30 bg-accent/40 p-6 text-center">
+                  <span className="relative mx-auto flex h-12 w-12 items-center justify-center rounded-2xl" style={{ backgroundColor: PALETTE.lilaSoft, color: PALETTE.lilaInk }}>
+                    {gastoRecording && <span className="absolute inset-0 animate-ping rounded-2xl" style={{ backgroundColor: PALETTE.lila, opacity: 0.4 }} />}
+                    {gastoAnalyzing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mic className="relative h-5 w-5" />}
+                  </span>
+                  <p className="mt-3 text-sm font-semibold text-foreground">
+                    {gastoAnalyzing ? "Transcribiendo con IA…" : gastoRecording ? "Escuchando… habla ahora" : "Pulsa y di el gasto en alto"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">Ej: &ldquo;Cena del sábado, 40 euros&rdquo;.</p>
+                  {!gastoRecording ? (
+                    <button
+                      type="button"
+                      onClick={startGastoRecording}
+                      disabled={gastoAnalyzing}
+                      className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                    >
+                      <Mic className="h-4 w-4" /> {gastoAnalyzing ? "Procesando…" : "Empezar a hablar"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={stopGastoRecording}
+                      className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#C2496B] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+                    >
+                      <Square className="h-4 w-4" /> Detener y analizar
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {gastoDetected && (
+                    <div className="flex items-center gap-3 rounded-xl bg-accent/40 px-3 py-2">
+                      {gastoPreview ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={gastoPreview} alt="Ticket" className="h-9 w-9 shrink-0 rounded-lg object-cover" />
+                      ) : (
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: PALETTE.lilaSoft, color: PALETTE.lilaInk }}>
+                          <Mic className="h-4 w-4" />
+                        </span>
+                      )}
+                      <p className="text-xs font-medium text-foreground">Detectado con IA · revisa los datos antes de guardar</p>
+                    </div>
+                  )}
+                  <input
+                    autoFocus={gastoMethod === "manual"}
+                    placeholder="Descripción"
+                    value={gastoDesc}
+                    onChange={(e) => setGastoDesc(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/50"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      placeholder="Importe (€)"
+                      min="0.01"
+                      step="0.01"
+                      value={gastoAmount}
+                      onChange={(e) => setGastoAmount(e.target.value)}
+                      className="w-1/2 rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/50"
+                    />
+                    <DatePicker
+                      value={gastoDate}
+                      onChange={setGastoDate}
+                      showIcon={false}
+                      formatStr="d MMM"
+                      className="w-1/2 px-3 py-2"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <label htmlFor="gasto-bote-toggle" className="cursor-pointer">
+                        <span className="block text-sm font-medium text-foreground">Del fondo común</span>
+                        <span className="block text-xs text-muted-foreground">No se reparte entre los miembros</span>
+                      </label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                            aria-label="Qué es un gasto del fondo común"
+                          >
+                            <Info className="h-3.5 w-3.5" />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent align="start" className="w-72 rounded-2xl">
+                          <p className="text-sm font-bold text-foreground">¿Qué es un gasto del fondo común?</p>
+                          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                            Úsalo cuando el gasto ya está pagado con dinero de un fondo común que habéis
+                            aportado antes entre todos. Se apunta igual, pero no se le asigna un pagador
+                            ni participantes: no genera deuda ni afecta a los balances del grupo.
+                          </p>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                    <input
+                      id="gasto-bote-toggle"
+                      type="checkbox"
+                      checked={gastoTipo === "bote"}
+                      onChange={(e) => setGastoTipo(e.target.checked ? "bote" : "repartido")}
+                      className="h-4 w-4 shrink-0 rounded accent-primary"
+                    />
+                  </div>
+
+                  {gastoTipo === "repartido" && (
+                    <>
+                      <div className="relative">
+                        <select
+                          value={gastoPaidBy}
+                          onChange={(e) => setGastoPaidBy(e.target.value)}
+                          className="w-full appearance-none rounded-xl border border-border bg-card py-2 pl-3 pr-10 text-sm outline-none focus:border-primary/50"
+                        >
+                          {acceptedMembers.map((m) => (
+                            <option key={m.user_id} value={m.user_id}>
+                              {m.user_id === currentUserId
+                                ? "Yo"
+                                : (m.display_name ?? m.email ?? m.user_id)}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <p className="mb-1.5 text-xs font-medium text-muted-foreground">Participan:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {acceptedMembers.map((m) => {
+                            const checked = gastoParticipants.includes(m.user_id);
+                            return (
+                              <button
+                                key={m.user_id}
+                                type="button"
+                                onClick={() => toggleParticipant(m.user_id)}
+                                className={`rounded-xl border px-3 py-1 text-xs font-medium transition-colors ${
+                                  checked
+                                    ? "border-primary bg-primary/10 text-primary"
+                                    : "border-border bg-card text-muted-foreground"
+                                }`}
+                              >
+                                {m.user_id === currentUserId ? "Yo" : (m.display_name ?? m.email)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+
               <div className="flex gap-2 pt-1">
                 <button
-                  onClick={() => setShowAddGasto(false)}
+                  onClick={() => { setShowAddGasto(false); resetGastoCapture(); }}
                   className="flex-1 rounded-xl border border-border py-2 text-sm font-semibold text-foreground hover:bg-muted"
                 >
                   Cancelar
                 </button>
                 <button
                   onClick={handleAddGasto}
-                  disabled={addingGasto || !gastoDesc.trim() || !(Number(gastoAmount) > 0) || gastoParticipants.length === 0}
+                  disabled={addingGasto || gastoAnalyzing || !gastoDesc.trim() || !(Number(gastoAmount) > 0) || (gastoTipo === "repartido" && gastoParticipants.length === 0)}
                   className="flex-1 rounded-xl bg-primary py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {addingGasto ? "Guardando..." : "Guardar"}
@@ -479,12 +782,16 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
         ) : (
           <ul className="divide-y divide-border/60 px-6 pb-2">
             {grupo.gastos.map((gasto) => {
+              const isBote = gasto.tipo === "bote";
               const myPart = gasto.partes.find((p) => p.user_id === currentUserId);
               const participants = gasto.partes.map((p) => p.display_name ?? p.email ?? p.user_id);
               return (
                 <li key={gasto.id} className="flex min-w-0 items-start gap-3 py-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-                    <CreditCard className="h-5 w-5 text-primary" />
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${isBote ? "" : "bg-primary/10"}`}
+                    style={isBote ? { backgroundColor: PALETTE.peachSoft, color: PALETTE.peachInk } : undefined}
+                  >
+                    <CreditCard className={`h-5 w-5 ${isBote ? "" : "text-primary"}`} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center justify-between gap-2">
@@ -495,15 +802,23 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
                         {formatEUR(gasto.amount)}
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {fmtDay(gasto.occurred_at)} · Pagó {gasto.paid_by === currentUserId ? "yo" : (gasto.paid_by_name ?? "?")}
-                      {myPart && (
-                        <span className={myPart.settled ? " · Saldado" : ` · Tu parte: ${formatEUR(myPart.amount)}`} />
-                      )}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground/70">
-                      {participants.join(", ")}
-                    </p>
+                    {isBote ? (
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {fmtDay(gasto.occurred_at)} · Del fondo común
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {fmtDay(gasto.occurred_at)} · Pagó {gasto.paid_by === currentUserId ? "yo" : (gasto.paid_by_name ?? "?")}
+                          {myPart && (
+                            <span className={myPart.settled ? " · Saldado" : ` · Tu parte: ${formatEUR(myPart.amount)}`} />
+                          )}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground/70">
+                          {participants.join(", ")}
+                        </p>
+                      </>
+                    )}
                   </div>
                   {gasto.paid_by === currentUserId && (
                     <button
@@ -670,10 +985,12 @@ export function GrupoBody({ grupo, currentUserId }: { grupo: GrupoConDetalle; cu
 function GrupoDetail({
   grupo,
   currentUserId,
+  aiTrial,
   onBack,
 }: {
   grupo: GrupoConDetalle;
   currentUserId: string;
+  aiTrial?: AiTrial;
   onBack: () => void;
 }) {
   const router = useRouter();
@@ -788,7 +1105,7 @@ function GrupoDetail({
         </div>
       </div>
 
-      <GrupoBody grupo={grupo} currentUserId={currentUserId} />
+      <GrupoBody grupo={grupo} currentUserId={currentUserId} aiTrial={aiTrial} />
 
       {/* Modal confirmar abandonar/eliminar grupo */}
       {showLeaveConfirm && (
@@ -822,7 +1139,7 @@ function GrupoDetail({
 
 // ─── Vista lista de grupos ────────────────────────────────────────────────────
 
-export function JuntosView({ data, currentUserId }: Props) {
+export function JuntosView({ data, currentUserId, aiTrial }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   // Permite abrir un grupo directamente por URL (p.ej. desde el resumen
@@ -871,6 +1188,7 @@ export function JuntosView({ data, currentUserId }: Props) {
       <GrupoDetail
         grupo={selectedGrupo}
         currentUserId={currentUserId}
+        aiTrial={aiTrial}
         onBack={() => setSelectedGrupoId(null)}
       />
     );
