@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Repeat, Plus, Pencil, Trash2, Banknote, Check, ChevronDown } from "lucide-react";
+import { Repeat, Plus, Pencil, Trash2, Banknote, Check } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
 import { useCategories } from "@/components/dashboard/categories-provider";
 import { CategoryFormDialog } from "@/components/dashboard/category-form-dialog";
+import { FormSelect } from "@/components/dashboard/form-select";
 import { formatEUR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -293,17 +294,14 @@ function RecurringDialog({ editing, onClose }: { editing: Editing; onClose: () =
                   <Plus className="h-3.5 w-3.5" /> Nueva
                 </button>
               </div>
-              <div className="relative mt-1.5">
-                <select
+              <div className="mt-1.5">
+                <FormSelect
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full appearance-none rounded-xl border border-border bg-card py-2.5 pl-3 pr-9 text-sm outline-none focus:border-primary/50"
-                >
-                  {categories.filter((c) => c.key !== "vacaciones").map((c) => (
-                    <option key={c.key} value={c.key}>{c.label}</option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  onValueChange={setCategory}
+                  options={categories
+                    .filter((c) => c.key !== "vacaciones")
+                    .map((c) => ({ value: c.key, label: c.label }))}
+                />
               </div>
             </div>
           )}

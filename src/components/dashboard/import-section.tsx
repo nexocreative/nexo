@@ -4,9 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FileSpreadsheet, Upload, Loader2, Check, AlertTriangle, CalendarClock, ChevronDown, Lock } from "lucide-react";
+import { FileSpreadsheet, Upload, Loader2, Check, AlertTriangle, CalendarClock, Lock } from "lucide-react";
 import { PALETTE } from "@/lib/constants";
 import { useCategories } from "@/components/dashboard/categories-provider";
+import { FormSelect } from "@/components/dashboard/form-select";
 import { createTransactionsBulk } from "@/app/dashboard/actions";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatEUR } from "@/lib/format";
@@ -308,18 +309,12 @@ export function ImportarSection({ remainingTrial }: { remainingTrial: number | n
                       </div>
                       <div role="cell">
                         {r.tipo === "expense" ? (
-                          <div className="relative">
-                            <select
-                              value={r.categoria}
-                              onChange={(e) => updateRow(i, { categoria: e.target.value })}
-                              className="w-full appearance-none rounded-lg border border-border bg-transparent py-1.5 pl-2 pr-7 text-xs outline-none"
-                            >
-                              {categories.map((c) => (
-                                <option key={c.key} value={c.key}>{c.label}</option>
-                              ))}
-                            </select>
-                            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                          </div>
+                          <FormSelect
+                            value={r.categoria}
+                            onValueChange={(v) => updateRow(i, { categoria: v })}
+                            options={categories.map((c) => ({ value: c.key, label: c.label }))}
+                            className="rounded-lg bg-transparent py-1.5 pl-2 pr-2 text-xs"
+                          />
                         ) : (
                           <input
                             value={r.categoria}

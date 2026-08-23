@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { DatePicker } from "@/components/ui/date-picker";
+import { FormSelect } from "@/components/dashboard/form-select";
 import {
   Dialog,
   DialogContent,
@@ -118,18 +119,15 @@ export function AddMovementMenu({ incomeCategories }: { incomeCategories: string
 
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Categoría</label>
-              <div className="relative mt-1.5">
-                <select
+              <div className="mt-1.5">
+                <FormSelect
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full appearance-none rounded-xl border border-border bg-card py-2.5 pl-3 pr-9 text-sm outline-none focus:border-primary/50"
-                >
-                  {incomeCategories.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                  <option value={NEW_CATEGORY}>+ Nueva categoría…</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  onValueChange={setCategory}
+                  options={[
+                    ...incomeCategories.map((c) => ({ value: c, label: c })),
+                    { value: NEW_CATEGORY, label: "+ Nueva categoría…" },
+                  ]}
+                />
               </div>
               {category === NEW_CATEGORY && (
                 <input

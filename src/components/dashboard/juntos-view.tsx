@@ -14,7 +14,6 @@ import {
   X,
   LogOut,
   CreditCard,
-  ChevronDown,
   MoreHorizontal,
   Pencil,
   Palmtree,
@@ -47,6 +46,7 @@ import { PALETTE } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { AiTrial } from "@/components/dashboard/add-expense";
+import { FormSelect } from "@/components/dashboard/form-select";
 import type { GruposData, GrupoConDetalle } from "@/types/database";
 
 type GastoMethod = "manual" | "voice" | "photo";
@@ -715,22 +715,14 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
 
                   {gastoTipo === "repartido" && (
                     <>
-                      <div className="relative">
-                        <select
-                          value={gastoPaidBy}
-                          onChange={(e) => setGastoPaidBy(e.target.value)}
-                          className="w-full appearance-none rounded-xl border border-border bg-card py-2 pl-3 pr-10 text-sm outline-none focus:border-primary/50"
-                        >
-                          {acceptedMembers.map((m) => (
-                            <option key={m.user_id} value={m.user_id}>
-                              {m.user_id === currentUserId
-                                ? "Yo"
-                                : (m.display_name ?? m.email ?? m.user_id)}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      </div>
+                      <FormSelect
+                        value={gastoPaidBy}
+                        onValueChange={setGastoPaidBy}
+                        options={acceptedMembers.map((m) => ({
+                          value: m.user_id,
+                          label: m.user_id === currentUserId ? "Yo" : (m.display_name ?? m.email ?? m.user_id),
+                        }))}
+                      />
                       <div>
                         <p className="mb-1.5 text-xs font-medium text-muted-foreground">Participan:</p>
                         <div className="flex flex-wrap gap-2">

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Palmtree, Plus, Plane, Check, Luggage, Camera, Mic, PenLine, Upload, Loader2, Square, BedDouble, Bus, Car, UtensilsCrossed, Ticket, Gamepad2, ShoppingBag, Shield, Package, Pencil, Trash2, X, ChevronDown, Users, MoreHorizontal, Link2Off, ArrowRight, type LucideIcon } from "lucide-react";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { DatePicker } from "@/components/ui/date-picker";
+import { FormSelect } from "@/components/dashboard/form-select";
 import {
   Dialog,
   DialogContent,
@@ -284,18 +285,13 @@ function LinkGrupoCard({
 
       {availableGrupos.length > 0 && (
         <div className="mt-5 flex max-w-md flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
-            <select
+          <div className="flex-1">
+            <FormSelect
               value={selected}
-              onChange={(e) => setSelected(e.target.value)}
-              className="w-full appearance-none rounded-xl border border-border bg-card py-2.5 pl-3 pr-10 text-sm outline-none focus:border-primary/50"
-            >
-              <option value="">Elige un grupo existente…</option>
-              {availableGrupos.map((g) => (
-                <option key={g.id} value={g.id}>{g.name}</option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              onValueChange={setSelected}
+              placeholder="Elige un grupo existente…"
+              options={availableGrupos.map((g) => ({ value: g.id, label: g.name }))}
+            />
           </div>
           <button
             onClick={linkExisting}
@@ -949,18 +945,13 @@ function AddExpenseCard({
               />
             </div>
             <div className="flex gap-2">
-              <div className="relative flex-1">
-                <select
+              <div className="flex-1">
+                <FormSelect
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full appearance-none rounded-xl border border-border bg-card py-2.5 pl-3 pr-10 text-sm outline-none focus:border-primary/50"
-                >
-                  <option value="">Categoría (opcional)</option>
-                  {vacCategories.map((c) => (
-                    <option key={c.key} value={c.key}>{c.label}</option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  onValueChange={setCategory}
+                  placeholder="Categoría (opcional)"
+                  options={vacCategories.map((c) => ({ value: c.key, label: c.label }))}
+                />
               </div>
               <button
                 type="button"
@@ -1001,20 +992,14 @@ function AddExpenseCard({
 
                 {shareWithGroup && (
                   <div className="mt-3 space-y-2.5">
-                    <div className="relative">
-                      <select
-                        value={gastoPaidBy}
-                        onChange={(e) => setGastoPaidBy(e.target.value)}
-                        className="w-full appearance-none rounded-xl border border-border bg-card py-2 pl-3 pr-10 text-sm outline-none focus:border-primary/50"
-                      >
-                        {acceptedGrupoMembers.map((m) => (
-                          <option key={m.user_id} value={m.user_id}>
-                            {m.user_id === currentUserId ? "Yo" : (m.display_name ?? m.email ?? m.user_id)}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    </div>
+                    <FormSelect
+                      value={gastoPaidBy}
+                      onValueChange={setGastoPaidBy}
+                      options={acceptedGrupoMembers.map((m) => ({
+                        value: m.user_id,
+                        label: m.user_id === currentUserId ? "Yo" : (m.display_name ?? m.email ?? m.user_id),
+                      }))}
+                    />
                     <div>
                       <p className="mb-1.5 text-xs font-medium text-muted-foreground">Participan:</p>
                       <div className="flex flex-wrap gap-2">
@@ -1155,18 +1140,13 @@ function ExpensesList({ vac }: { vac: ActiveVac }) {
                     />
                   </div>
                   <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <select
+                    <div className="flex-1">
+                      <FormSelect
                         value={editCategory}
-                        onChange={(ev) => setEditCategory(ev.target.value)}
-                        className="w-full appearance-none rounded-xl border border-border bg-card py-2 pl-3 pr-10 text-sm outline-none focus:border-primary/50"
-                      >
-                        <option value="">Categoría (opcional)</option>
-                        {vacCategories.map((c) => (
-                          <option key={c.key} value={c.key}>{c.label}</option>
-                        ))}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        onValueChange={setEditCategory}
+                        placeholder="Categoría (opcional)"
+                        options={vacCategories.map((c) => ({ value: c.key, label: c.label }))}
+                      />
                     </div>
                     <button
                       type="button"

@@ -1,9 +1,11 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCategories } from "@/components/dashboard/categories-provider";
 import { cn } from "@/lib/utils";
+
+const ALL_CATEGORIES = "__all__";
 
 export function MovementsFilters({
   monthOptions,
@@ -33,7 +35,7 @@ export function MovementsFilters({
   ];
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <div className="flex flex-col flex-wrap gap-3 sm:flex-row sm:items-center">
       <div className="flex self-start rounded-full bg-muted p-1 sm:self-auto">
         {types.map((t) => (
           <button
@@ -50,41 +52,42 @@ export function MovementsFilters({
       </div>
 
       <div className="flex gap-2 sm:ml-auto">
-        <div className="relative min-w-0 flex-1 sm:flex-none">
-          <select
-            value={category}
-            onChange={(e) => setParam("category", e.target.value || null)}
+        <Select
+          value={category || ALL_CATEGORIES}
+          onValueChange={(v) => setParam("category", v === ALL_CATEGORIES ? null : v)}
+        >
+          <SelectTrigger
             className={cn(
-              "w-full appearance-none rounded-full border py-2 pl-4 pr-9 text-sm font-semibold outline-none transition-colors focus:border-primary/50",
+              "h-auto min-w-0 flex-1 gap-2 rounded-full border py-2 pl-4 pr-3 text-sm font-semibold shadow-none focus:ring-0 sm:w-auto sm:flex-none",
               category
                 ? "border-primary/40 bg-accent text-accent-foreground"
                 : "border-border bg-card text-foreground",
             )}
           >
-            <option value="">Todas las categorías</option>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_CATEGORIES}>Todas las categorías</SelectItem>
             {categories.map((c) => (
-              <option key={c.key} value={c.key}>
+              <SelectItem key={c.key} value={c.key}>
                 {c.label}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        </div>
+          </SelectContent>
+        </Select>
 
-        <div className="relative min-w-0 flex-1 sm:flex-none">
-          <select
-            value={month}
-            onChange={(e) => setParam("month", e.target.value)}
-            className="w-full appearance-none rounded-full border border-border bg-card py-2 pl-4 pr-9 text-sm font-semibold text-foreground outline-none focus:border-primary/50"
-          >
+        <Select value={month} onValueChange={(v) => setParam("month", v)}>
+          <SelectTrigger className="h-auto min-w-0 flex-1 gap-2 rounded-full border border-border bg-card py-2 pl-4 pr-3 text-sm font-semibold text-foreground shadow-none focus:ring-0 sm:w-auto sm:flex-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
             {monthOptions.map((m) => (
-              <option key={m.value} value={m.value}>
+              <SelectItem key={m.value} value={m.value}>
                 {m.label}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        </div>
+          </SelectContent>
+        </Select>
       </div>
     </div>
   );
