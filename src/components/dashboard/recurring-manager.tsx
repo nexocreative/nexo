@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
@@ -227,6 +228,7 @@ function RecurringDialog({ editing, onClose }: { editing: Editing; onClose: () =
           <DialogTitle>
             {item ? "Editar" : "Nuevo"} {type === "income" ? "ingreso" : "gasto"} fijo
           </DialogTitle>
+          <DialogDescription className="sr-only">Configura el movimiento fijo recurrente</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           {/* Tipo */}

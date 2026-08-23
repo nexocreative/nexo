@@ -43,7 +43,7 @@ import { formatEUR } from "@/lib/format";
 import { DatePicker } from "@/components/ui/date-picker";
 import { upgradeToast } from "@/lib/upgrade-toast";
 import { PALETTE } from "@/lib/constants";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { AiTrial } from "@/components/dashboard/add-expense";
 import { FormSelect } from "@/components/dashboard/form-select";
@@ -558,6 +558,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Añadir gasto</DialogTitle>
+              <DialogDescription className="sr-only">Registra un gasto del grupo</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               {/* Selector de método */}

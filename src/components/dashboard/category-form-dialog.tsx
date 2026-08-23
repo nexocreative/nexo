@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { getCategoryIcon } from "@/components/dashboard/category-icon";
 import { CATEGORY_ICON_CHOICES, type CategoryDef } from "@/lib/constants";
@@ -71,6 +72,7 @@ export function CategoryFormDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{editing ? "Editar categoría" : "Nueva categoría"}</DialogTitle>
+          <DialogDescription className="sr-only">Configura el nombre y el icono de la categoría</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>

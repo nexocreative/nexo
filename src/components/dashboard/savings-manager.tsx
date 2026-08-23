@@ -18,6 +18,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { SavingsBars } from "@/components/charts/savings-bars";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -385,6 +386,7 @@ function CategoryDialog({ editing, onClose }: { editing: CatEditing; onClose: ()
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{item ? "Editar categoría" : "Nueva categoría de ahorro"}</DialogTitle>
+          <DialogDescription className="sr-only">Configura la categoría de ahorro</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>
@@ -560,6 +562,7 @@ function ContributeDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Registrar aporte de ahorro</DialogTitle>
+          <DialogDescription className="sr-only">Añade un aporte de ahorro a una categoría</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>

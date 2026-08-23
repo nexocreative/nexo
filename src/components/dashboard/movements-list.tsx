@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
 import { useCategories } from "@/components/dashboard/categories-provider";
@@ -173,6 +174,7 @@ function Detail({ row, onClose }: { row: MovementRow; onClose: () => void }) {
           <RowIcon row={row} />
           {row.merchant ?? row.description ?? row.cat.label}
         </DialogTitle>
+        <DialogDescription className="sr-only">Detalle del movimiento</DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
         <p

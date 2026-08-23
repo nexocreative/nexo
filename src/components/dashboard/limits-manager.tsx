@@ -13,6 +13,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { formatEUR } from "@/lib/format";
 import { STATE_COLOR, type BudgetState } from "@/lib/constants";
@@ -199,6 +200,7 @@ function LimitDialog({ editing, onClose }: { editing: Editing; onClose: () => vo
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="sr-only">Configura el límite de gasto</DialogDescription>
         </DialogHeader>
         <div className="flex gap-2">
           <input

@@ -17,6 +17,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { createIncome } from "@/app/dashboard/actions";
 import { PALETTE } from "@/lib/constants";
@@ -96,6 +97,7 @@ export function AddMovementMenu({ incomeCategories }: { incomeCategories: string
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Nuevo ingreso</DialogTitle>
+            <DialogDescription className="sr-only">Registra un nuevo ingreso</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="flex gap-3">

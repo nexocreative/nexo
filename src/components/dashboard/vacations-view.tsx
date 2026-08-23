@@ -13,6 +13,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { startVacation, closeVacation, addVacationExpense, deleteVacationExpense, updateVacationExpense, renameVacation, linkVacationGrupo, createGrupo, addGrupoGasto } from "@/app/dashboard/actions";
 import { formatEUR } from "@/lib/format";
@@ -457,6 +458,7 @@ export function VacationsView({
                   </span>
                   {detail.name}
                 </DialogTitle>
+                <DialogDescription className="sr-only">Detalle del viaje cerrado</DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="flex items-end justify-between rounded-2xl bg-muted/60 px-4 py-3">
