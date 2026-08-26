@@ -57,13 +57,13 @@ function AiTrialLocked({ label }: { label: string }) {
 const NEW_CATEGORY = "__new__";
 
 const expenseMethods: { key: ExpenseMethod; title: string; desc: string; icon: typeof Camera; bg: string; fg: string }[] = [
-  { key: "photo", title: "Foto Ticket", desc: "GPT-4o Vision extrae los datos del recibo.", icon: Camera, bg: PALETTE.mintSoft, fg: PALETTE.mintInk },
-  { key: "voice", title: "Por Voz", desc: "Whisper transcribe y GPT-4o estructura.", icon: Mic, bg: PALETTE.lilaSoft, fg: PALETTE.lilaInk },
+  { key: "photo", title: "Foto Ticket", desc: "La IA extrae los datos del recibo.", icon: Camera, bg: PALETTE.mintSoft, fg: PALETTE.mintInk },
+  { key: "voice", title: "Por Voz", desc: "La IA transcribe y estructura los datos.", icon: Mic, bg: PALETTE.lilaSoft, fg: PALETTE.lilaInk },
   { key: "manual", title: "Manual", desc: "Introduce los detalles paso a paso.", icon: PenLine, bg: PALETTE.peachSoft, fg: PALETTE.peachInk },
 ];
 
 const incomeMethods: { key: IncomeMethod; title: string; desc: string; icon: typeof Mic; bg: string; fg: string }[] = [
-  { key: "voice", title: "Por Voz", desc: "Whisper transcribe y GPT-4o estructura.", icon: Mic, bg: PALETTE.lilaSoft, fg: PALETTE.lilaInk },
+  { key: "voice", title: "Por Voz", desc: "La IA transcribe y estructura los datos.", icon: Mic, bg: PALETTE.lilaSoft, fg: PALETTE.lilaInk },
   { key: "manual", title: "Manual", desc: "Introduce los detalles paso a paso.", icon: PenLine, bg: PALETTE.peachSoft, fg: PALETTE.peachInk },
 ];
 
@@ -318,7 +318,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
               <p className="mt-4 text-sm font-semibold text-foreground">
                 {analyzing ? "Analizando el ticket con IA…" : "Sube o haz una foto del ticket"}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">GPT-4o Vision extraerá comercio, importe, fecha y categoría.</p>
+              <p className="mt-1 text-xs text-muted-foreground">La IA extraerá comercio, importe, fecha y categoría.</p>
               <button
                 onClick={() => fileRef.current?.click()}
                 disabled={analyzing}
@@ -338,7 +338,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
               <p className="mt-4 text-sm font-semibold text-foreground">
                 {analyzing ? "Transcribiendo con IA…" : recording ? "Escuchando… habla ahora" : "Pulsa y di tu gasto en alto"}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">Ej: &ldquo;Gasolinera, 50 euros, hoy&rdquo;. Whisper transcribe y GPT-4o extrae los datos.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Ej: &ldquo;Gasolinera, 50 euros, hoy&rdquo;. La IA transcribe y extrae los datos.</p>
               {!recording ? (
                 <button
                   onClick={startRecordingExpense}
@@ -614,7 +614,7 @@ function IngresosSection({ incomeCategories, aiTrial }: { incomeCategories: stri
               <p className="mt-4 text-sm font-semibold text-foreground">
                 {analyzing ? "Transcribiendo con IA…" : recording ? "Escuchando… habla ahora" : "Pulsa y di tu ingreso en alto"}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">Ej: &ldquo;Nómina de junio, dos mil euros&rdquo;. Whisper transcribe y GPT-4o extrae los datos.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Ej: &ldquo;Nómina de junio, dos mil euros&rdquo;. La IA transcribe y extrae los datos.</p>
               {!recording ? (
                 <button
                   onClick={startRecordingIncome}

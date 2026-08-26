@@ -4,6 +4,7 @@ import { requireUserId, getMovements } from "@/lib/data/queries";
 import { getUserPlan } from "@/lib/billing";
 import { MovementsFilters } from "@/components/dashboard/movements-filters";
 import { MovementsList, type MovementRow } from "@/components/dashboard/movements-list";
+import { MovementsPendingProvider } from "@/components/dashboard/movements-pending-context";
 import { RecurringManager, type RecItem } from "@/components/dashboard/recurring-manager";
 import { ExportCsvButton } from "@/components/dashboard/export-csv-button";
 import { PlusUpsellBanner } from "@/components/dashboard/plus-upsell-banner";
@@ -115,10 +116,12 @@ export default async function MovimientosPage({
 
           {/* Filtros + lista */}
           <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
-            <MovementsFilters monthOptions={data.monthOptions} />
-            <div className="mt-5">
-              <MovementsList rows={rows} />
-            </div>
+            <MovementsPendingProvider>
+              <MovementsFilters monthOptions={data.monthOptions} />
+              <div className="mt-5">
+                <MovementsList rows={rows} />
+              </div>
+            </MovementsPendingProvider>
           </section>
         </div>
 

@@ -1097,7 +1097,8 @@ export async function getGrupos(userId: string): Promise<GruposData> {
               email: userMap.get(p.user_id)?.email ?? null,
             })),
           paid_by_name: userMap.get(gasto.paid_by)?.name ?? null,
-        }));
+        }))
+        .sort((a, b) => (a.occurred_at < b.occurred_at ? 1 : a.occurred_at > b.occurred_at ? -1 : 0));
 
       // Balance neto GLOBAL de cada miembro aceptado (no solo frente a mí):
       // lo que le deben en total menos lo que debe en total, sumando todos

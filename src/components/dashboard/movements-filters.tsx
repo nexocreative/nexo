@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Filter, Loader2 } from "lucide-react";
+import { Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { FormSelect } from "@/components/dashboard/form-select";
 import { MonthYearPicker } from "@/components/dashboard/month-year-picker";
 import { useCategories } from "@/components/dashboard/categories-provider";
+import { useMovementsPending } from "@/components/dashboard/movements-pending-context";
 import { cn } from "@/lib/utils";
 
 const ALL_CATEGORIES = "__all__";
@@ -22,19 +23,54 @@ export function MovementsFilters({
   const params = useSearchParams();
   const categories = useCategories();
   const [filtersOpen, setFiltersOpen] = React.useState(false);
-  const [isPending, startTransition] = React.useTransition();
+  const { startTransition } = useMovementsPending();
 
   const type = params.get("type") ?? "all";
   const category = params.get("category") ?? "";
   const month = params.get("month") ?? monthOptions[0]?.value;
+
+  // Selección en curso dentro del sheet de filtros (móvil): no se aplica
+  // hasta pulsar "Aplicar filtros", para no navegar en cada cambio.
+  const [draftCategory, setDraftCategory] = React.useState(category);
+  const [draftMonth, setDraftMonth] = React.useState(month);
 
   function setParam(key: string, value: string | null) {
     const next = new URLSearchParams(params.toString());
     if (value === null || value === "") next.delete(key);
     else next.set(key, value);
     startTransition(() => {
-      router.push(`${pathname}?${next.toString()}`);
+      router.push(`${pathname}?${next.toString()}`, { scroll: false });
     });
+  }
+
+  function openFilters() {
+    setDraftCategory(category);
+    setDraftMonth(month);
+    setFiltersOpen(true);
+  }
+
+  function applyFilters() {
+    const next = new URLSearchParams(params.toString());
+    if (draftCategory) next.set("category", draftCategory);
+    else next.delete("category");
+    if (draftMonth) next.set("month", draftMonth);
+    else next.delete("month");
+    startTransition(() => {
+      router.push(`${pathname}?${next.toString()}`, { scroll: false });
+    });
+    setFiltersOpen(false);
+  }
+
+  function clearFilters() {
+    setDraftCategory("");
+    setDraftMonth(monthOptions[0]?.value ?? "");
+    const next = new URLSearchParams(params.toString());
+    next.delete("category");
+    next.delete("month");
+    startTransition(() => {
+      router.push(`${pathname}?${next.toString()}`, { scroll: false });
+    });
+    setFiltersOpen(false);
   }
 
   const types = [
@@ -63,11 +99,9 @@ export function MovementsFilters({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          {isPending && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Cargando" />}
-
+        <div className="flex items-center">
           <button
-            onClick={() => setFiltersOpen(true)}
+            onClick={openFilters}
             aria-label="Filtros"
             className={cn(
               "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors sm:hidden",
@@ -122,8 +156,8 @@ export function MovementsFilters({
               <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Categoría</label>
               <div className="mt-1.5">
                 <FormSelect
-                  value={category}
-                  onValueChange={(v) => setParam("category", v || null)}
+                  value={draftCategory}
+                  onValueChange={(v) => setDraftCategory(v || "")}
                   options={[{ value: "", label: "Todas las categorías" }, ...categoryOptions]}
                 />
               </div>
@@ -133,12 +167,27 @@ export function MovementsFilters({
               <div className="mt-1.5">
                 <MonthYearPicker
                   variant="inline"
-                  value={month ?? ""}
-                  onValueChange={(v) => setParam("month", v)}
+                  value={draftMonth ?? ""}
+                  onValueChange={(v) => setDraftMonth(v)}
                   options={monthOptions}
                 />
               </div>
             </div>
+          </div>
+
+          <div className="mt-6 flex gap-3">
+            <button
+              onClick={clearFilters}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-border/60 bg-card px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted/40"
+            >
+              Borrar filtros
+            </button>
+            <button
+              onClick={applyFilters}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-transform hover:-translate-y-0.5"
+            >
+              Aplicar filtros
+            </button>
           </div>
         </SheetContent>
       </Sheet>

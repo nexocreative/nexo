@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
 import { useCategories } from "@/components/dashboard/categories-provider";
+import { useMovementsPending } from "@/components/dashboard/movements-pending-context";
 import { deleteTransaction, deleteSavingsEntry } from "@/app/dashboard/actions";
 import { formatEUR } from "@/lib/format";
 import { PALETTE } from "@/lib/constants";
@@ -78,70 +79,77 @@ function signedAmount(row: MovementRow): number {
 const PAGE_SIZE = 8;
 
 export function MovementsList({ rows }: { rows: MovementRow[] }) {
+  const { isPending } = useMovementsPending();
   const [open, setOpen] = React.useState<MovementRow | null>(null);
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
-
-  if (rows.length === 0) {
-    return (
-      <p className="py-10 text-center text-sm text-muted-foreground">
-        No hay movimientos con estos filtros.
-      </p>
-    );
-  }
 
   const visibleRows = rows.slice(0, visibleCount);
   const remaining = rows.length - visibleRows.length;
 
   return (
-    <>
-      <ul className="divide-y divide-border/60">
-        {visibleRows.map((t) => {
-          const src = SOURCE[t.source] ?? SOURCE.manual;
-          return (
-            <li key={t.id}>
-              <button
-                onClick={() => setOpen(t)}
-                className="flex w-full items-center gap-4 py-3.5 text-left transition-colors hover:bg-muted/40"
-              >
-                <RowIcon row={t} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {t.merchant ?? t.description ?? t.cat.label}
-                  </p>
-                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                    <src.icon className="h-3 w-3" />
-                    {src.label}
-                    {t.receipt_url && <Paperclip className="h-3 w-3" />}
-                  </p>
-                </div>
-                <span
-                  className="w-24 shrink-0 text-right text-sm font-bold"
-                  style={{ color: amountColor(t.type) }}
-                >
-                  {formatEUR(signedAmount(t), { sign: true })}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-
-      {remaining > 0 && (
-        <button
-          onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
-          className="mt-3 flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-primary hover:underline"
-        >
-          Ver {Math.min(remaining, PAGE_SIZE)} más
-          <ChevronDown className="h-4 w-4" />
-        </button>
+    <div className="relative">
+      {isPending && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-card/70 backdrop-blur-sm">
+          <div className="h-10 w-10 animate-spin rounded-full border-[5px] border-muted border-t-primary" />
+        </div>
       )}
 
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="sm:max-w-md">
-          {open && <Detail row={open} onClose={() => setOpen(null)} />}
-        </DialogContent>
-      </Dialog>
-    </>
+      {rows.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          No hay movimientos con estos filtros.
+        </p>
+      ) : (
+        <>
+          <ul className="divide-y divide-border/60">
+            {visibleRows.map((t) => {
+              const src = SOURCE[t.source] ?? SOURCE.manual;
+              return (
+                <li key={t.id}>
+                  <button
+                    onClick={() => setOpen(t)}
+                    className="flex w-full items-center gap-4 py-3.5 text-left transition-colors hover:bg-muted/40"
+                  >
+                    <RowIcon row={t} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {t.merchant ?? t.description ?? t.cat.label}
+                      </p>
+                      <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                        <src.icon className="h-3 w-3" />
+                        {src.label}
+                        {t.receipt_url && <Paperclip className="h-3 w-3" />}
+                      </p>
+                    </div>
+                    <span
+                      className="w-24 shrink-0 text-right text-sm font-bold"
+                      style={{ color: amountColor(t.type) }}
+                    >
+                      {formatEUR(signedAmount(t), { sign: true })}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {remaining > 0 && (
+            <button
+              onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
+              className="mt-3 flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold text-primary hover:underline"
+            >
+              Ver {Math.min(remaining, PAGE_SIZE)} más
+              <ChevronDown className="h-4 w-4" />
+            </button>
+          )}
+
+          <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+            <DialogContent className="sm:max-w-md">
+              {open && <Detail row={open} onClose={() => setOpen(null)} />}
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
+    </div>
   );
 }
 

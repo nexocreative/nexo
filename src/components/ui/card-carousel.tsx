@@ -12,7 +12,7 @@ interface Feature {
 
 const FEATURES: Feature[] = [
   { icon: Camera, title: "Registro por foto", desc: "Foto al ticket y la IA extrae importe, comercio y categoría." },
-  { icon: Mic, title: "Registro por voz", desc: "Dicta el gasto. Whisper transcribe y GPT-4o lo ordena." },
+  { icon: Mic, title: "Registro por voz", desc: "Dicta el gasto y la IA lo transcribe y ordena." },
   { icon: PiggyBank, title: "Ahorro por categorías", desc: "Aparta cada mes y mira crecer tu colchón sin pensarlo." },
   { icon: Bell, title: "Límites y alertas", desc: "Avisos al 75%, 90% y 100% de tu presupuesto." },
   { icon: BarChart3, title: "Gráficas claras", desc: "Ingresos vs gastos, categorías y tendencias de un vistazo." },

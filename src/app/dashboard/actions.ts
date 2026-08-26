@@ -1148,7 +1148,7 @@ async function includeMemberInExistingGastos(grupoId: string, newUserId: string)
   }
 }
 
-const grupoGastoSchema = z.object({
+const grupoGastoBaseSchema = z.object({
   grupoId: z.string().uuid(),
   description: z.string().trim().min(1, "La descripción es obligatoria").max(120),
   amount: z.coerce.number().positive("El importe debe ser mayor que 0"),
@@ -1156,7 +1156,13 @@ const grupoGastoSchema = z.object({
   paidBy: z.string().uuid(),
   tipo: z.enum(["repartido", "bote"]).default("repartido"),
   participantIds: z.array(z.string().uuid()).default([]),
-}).refine((d) => d.tipo === "bote" || d.participantIds.length > 0, {
+});
+
+function requiresParticipants(d: { tipo: string; participantIds: unknown[] }) {
+  return d.tipo === "bote" || d.participantIds.length > 0;
+}
+
+const grupoGastoSchema = grupoGastoBaseSchema.refine(requiresParticipants, {
   message: "Debe haber al menos un participante",
   path: ["participantIds"],
 });
@@ -1217,6 +1223,57 @@ export async function addGrupoGasto(input: unknown): Promise<ActionResult> {
     amount: d.amount,
     partes,
   });
+
+  revalidatePath("/dashboard/juntos");
+  return { ok: true };
+}
+
+const updateGrupoGastoSchema = grupoGastoBaseSchema.extend({
+  gastoId: z.string().uuid(),
+}).refine(requiresParticipants, {
+  message: "Debe haber al menos un participante",
+  path: ["participantIds"],
+});
+
+export async function updateGrupoGasto(input: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const parsed = updateGrupoGastoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  const d = parsed.data;
+
+  // Solo quien pagó el gasto puede editarlo (mismo criterio que borrar).
+  const { data: updated, error: e1 } = await supabaseAdmin()
+    .from("grupo_gastos")
+    .update({
+      description: d.description,
+      amount: d.amount,
+      occurred_at: d.occurredAt || new Date().toISOString().slice(0, 10),
+      paid_by: d.paidBy,
+      tipo: d.tipo,
+    })
+    .eq("id", d.gastoId)
+    .eq("paid_by", userId)
+    .select("id")
+    .single();
+  if (e1 || !updated) return { ok: false, error: e1?.message ?? "No tienes permiso para editar este gasto" };
+
+  // El reparto puede haber cambiado (importe, participantes o tipo): se
+  // recalcula desde cero igual que al crear el gasto.
+  const { error: eDel } = await supabaseAdmin().from("grupo_gasto_partes").delete().eq("gasto_id", d.gastoId);
+  if (eDel) return { ok: false, error: eDel.message };
+
+  if (d.tipo === "repartido") {
+    const partePorPersona = Math.round((d.amount / d.participantIds.length) * 100) / 100;
+    const partes = d.participantIds.map((pid, i) => ({
+      gasto_id: d.gastoId,
+      user_id: pid,
+      amount: i === d.participantIds.length - 1
+        ? Math.round((d.amount - partePorPersona * (d.participantIds.length - 1)) * 100) / 100
+        : partePorPersona,
+    }));
+    const { error: e2 } = await supabaseAdmin().from("grupo_gasto_partes").insert(partes);
+    if (e2) return { ok: false, error: e2.message };
+  }
 
   revalidatePath("/dashboard/juntos");
   return { ok: true };

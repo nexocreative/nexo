@@ -2,12 +2,77 @@
 
 import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { DayPicker } from "react-day-picker";
+import { DayPicker, CaptionDropdowns, useDayPicker, useNavigation, type DropdownProps, type CaptionProps } from "react-day-picker";
 
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
+
+const navButtonClass = cn(buttonVariants({ variant: "ghost" }), "h-7 w-7 shrink-0 p-0 opacity-60 hover:opacity-100");
+
+/**
+ * Cabecera del mes con flechas + selectores de mes/año en una fila flex
+ * normal (en vez del truco de flechas en posición absoluta sobre un bloque
+ * centrado): así nunca se solapan, sea cual sea el ancho del nombre del mes
+ * (p.ej. "septiembre" es bastante más ancho que "agosto").
+ */
+function CalendarCaption(props: CaptionProps) {
+  const { previousMonth, nextMonth, goToMonth } = useNavigation();
+  const { classNames } = useDayPicker();
+  return (
+    <div className={classNames.caption}>
+      <button
+        type="button"
+        disabled={!previousMonth}
+        onClick={() => previousMonth && goToMonth(previousMonth)}
+        className={navButtonClass}
+        aria-label="Mes anterior"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      <CaptionDropdowns displayMonth={props.displayMonth} id={props.id} />
+      <button
+        type="button"
+        disabled={!nextMonth}
+        onClick={() => nextMonth && goToMonth(nextMonth)}
+        className={navButtonClass}
+        aria-label="Mes siguiente"
+      >
+        <ChevronRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Selector de mes/año con el mismo componente Select que se usa en el resto
+ * de la app, en vez del <select> nativo del navegador que dibuja
+ * react-day-picker por defecto.
+ */
+function CalendarDropdown({ value, onChange, children }: DropdownProps) {
+  const options = React.Children.toArray(children) as React.ReactElement<
+    React.OptionHTMLAttributes<HTMLOptionElement>
+  >[];
+  return (
+    <Select
+      value={String(value ?? "")}
+      onValueChange={(v) => onChange?.({ target: { value: v } } as React.ChangeEvent<HTMLSelectElement>)}
+    >
+      <SelectTrigger className="inline-flex h-8 w-auto items-center gap-1.5 rounded-lg border-input bg-card px-2.5 py-1 text-sm font-medium shadow-none focus:ring-0">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={String(o.props.value)} value={String(o.props.value)}>
+            {o.props.children}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function Calendar({
   className,
@@ -16,13 +81,6 @@ function Calendar({
   captionLayout,
   ...props
 }: CalendarProps) {
-  // react-day-picker (sin su CSS por defecto) dibuja el <select> real de
-  // mes/año Y, debajo, una capa decorativa que en su hoja de estilos original
-  // queda invisible superpuesta encima del <select> (truco típico de
-  // "select nativo estilizado"). Sin esa hoja de estilos, esa capa
-  // (classNames.caption_label, aria-hidden) se ve como texto duplicado
-  // debajo del desplegable — se oculta solo cuando hay desplegables.
-  const isDropdown = captionLayout === "dropdown" || captionLayout === "dropdown-buttons";
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
@@ -31,18 +89,10 @@ function Calendar({
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
         month: "space-y-4",
-        caption: "flex justify-center pt-1 relative items-center",
-        caption_label: isDropdown ? "hidden" : "text-sm font-medium",
-        caption_dropdowns: "flex items-center gap-1.5",
-        dropdown: "rounded-md border border-input bg-card px-1.5 py-1 text-sm outline-none focus:border-primary/50",
+        caption: "flex items-center justify-between gap-1 pt-1",
+        caption_label: "text-sm font-medium",
+        caption_dropdowns: "flex items-center gap-2",
         vhidden: "hidden",
-        nav: "space-x-1 flex items-center",
-        nav_button: cn(
-          buttonVariants({ variant: "outline" }),
-          "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"
-        ),
-        nav_button_previous: "absolute left-1",
-        nav_button_next: "absolute right-1",
         table: "w-full border-collapse space-y-1",
         head_row: "flex",
         head_cell:
@@ -68,6 +118,8 @@ function Calendar({
       components={{
         IconLeft: () => <ChevronLeft className="h-4 w-4" />,
         IconRight: () => <ChevronRight className="h-4 w-4" />,
+        Dropdown: CalendarDropdown,
+        Caption: CalendarCaption,
       }}
       {...props}
     />

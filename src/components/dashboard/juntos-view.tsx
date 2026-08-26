@@ -35,6 +35,7 @@ import {
   inviteGrupoMember,
   respondToGrupoInvite,
   addGrupoGasto,
+  updateGrupoGasto,
   deleteGrupoGasto,
   settleWithMember,
   createTransaction,
@@ -141,7 +142,9 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
   const [inviteEmail, setInviteEmail] = React.useState("");
   const [inviting, setInviting] = React.useState(false);
   const [showAddGasto, setShowAddGasto] = React.useState(false);
+  const [editingGastoId, setEditingGastoId] = React.useState<string | null>(null);
   const [deleteGastoId, setDeleteGastoId] = React.useState<string | null>(null);
+  const [openGastoMenuId, setOpenGastoMenuId] = React.useState<string | null>(null);
   const [settling, setSettling] = React.useState<string | null>(null);
   const [settleConfirm, setSettleConfirm] = React.useState<{ userId: string; net: number; name: string | null } | null>(null);
   const [settleAddToMovements, setSettleAddToMovements] = React.useState(false);
@@ -193,6 +196,34 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     setGastoPreview(null);
     setGastoRecording(false);
     setGastoTipo("repartido");
+  }
+
+  // Limpia el formulario completo (además de la captura IA): se usa al
+  // cerrar el diálogo, tanto tras añadir/editar con éxito como al cancelar,
+  // para que un gasto en edición no deje datos a medio rellenar en la
+  // siguiente vez que se abra para añadir uno nuevo.
+  function resetGastoForm() {
+    setEditingGastoId(null);
+    setGastoDesc("");
+    setGastoAmount("");
+    setGastoDate(new Date().toISOString().slice(0, 10));
+    setGastoPaidBy(currentUserId);
+    setGastoParticipants(acceptedIds);
+    resetGastoCapture();
+  }
+
+  function openEditGasto(gasto: GrupoConDetalle["gastos"][number]) {
+    setEditingGastoId(gasto.id);
+    setGastoDesc(gasto.description);
+    setGastoAmount(String(gasto.amount));
+    setGastoDate(gasto.occurred_at.slice(0, 10));
+    setGastoPaidBy(gasto.paid_by);
+    setGastoTipo(gasto.tipo);
+    setGastoParticipants(gasto.partes.map((p) => p.user_id));
+    setGastoMethod("manual");
+    setGastoDetected(false);
+    setGastoPreview(null);
+    setShowAddGasto(true);
   }
 
   async function analyzeGastoPhoto(file: File) {
@@ -317,7 +348,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     }
   }
 
-  async function handleAddGasto() {
+  async function handleSaveGasto() {
     if (!gastoDesc.trim()) return;
     if (gastoTipo === "repartido" && gastoParticipants.length === 0) return;
     // El input tiene min="0.01", pero al no ir dentro de un <form> con submit
@@ -325,7 +356,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     if (!(Number(gastoAmount) > 0)) { toast.error("Indica un importe válido"); return; }
     setAddingGasto(true);
     try {
-      const res = await addGrupoGasto({
+      const payload = {
         grupoId: grupo.id,
         description: gastoDesc.trim(),
         amount: Number(gastoAmount),
@@ -333,16 +364,14 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
         paidBy: gastoPaidBy,
         tipo: gastoTipo,
         participantIds: gastoTipo === "bote" ? [] : gastoParticipants,
-      });
+      };
+      const res = editingGastoId
+        ? await updateGrupoGasto({ ...payload, gastoId: editingGastoId })
+        : await addGrupoGasto(payload);
       if (res.ok) {
-        toast.success("Gasto añadido");
-        setGastoDesc("");
-        setGastoAmount("");
-        setGastoDate(new Date().toISOString().slice(0, 10));
-        setGastoPaidBy(currentUserId);
-        setGastoParticipants(acceptedMembers.map((m) => m.user_id));
+        toast.success(editingGastoId ? "Gasto actualizado" : "Gasto añadido");
         setShowAddGasto(false);
-        resetGastoCapture();
+        resetGastoForm();
         router.refresh();
       } else {
         toast.error(res.error);
@@ -542,7 +571,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
             Gastos
           </h2>
           <button
-            onClick={() => setShowAddGasto((v) => !v)}
+            onClick={() => { resetGastoForm(); setShowAddGasto(true); }}
             className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
@@ -550,18 +579,19 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
           </button>
         </div>
 
-        {/* Modal añadir gasto */}
+        {/* Modal añadir/editar gasto */}
         <Dialog
           open={showAddGasto}
-          onOpenChange={(open) => { setShowAddGasto(open); if (!open) resetGastoCapture(); }}
+          onOpenChange={(open) => { setShowAddGasto(open); if (!open) resetGastoForm(); }}
         >
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Añadir gasto</DialogTitle>
+              <DialogTitle>{editingGastoId ? "Editar gasto" : "Añadir gasto"}</DialogTitle>
               <DialogDescription className="sr-only">Registra un gasto del grupo</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              {/* Selector de método */}
+              {/* Selector de método (solo al añadir; al editar se hace a mano) */}
+              {!editingGastoId && (
               <div className="grid grid-cols-3 gap-2">
                 {gastoMethods.map((m) => (
                   <button
@@ -579,6 +609,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
                   </button>
                 ))}
               </div>
+              )}
 
               {showGastoCapture && gastoMethod === "photo" && aiTrial && aiTrial.ticket <= 0 ? (
                 <GastoAiLocked />
@@ -753,17 +784,17 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
 
               <div className="flex gap-2 pt-1">
                 <button
-                  onClick={() => { setShowAddGasto(false); resetGastoCapture(); }}
+                  onClick={() => { setShowAddGasto(false); resetGastoForm(); }}
                   className="flex-1 rounded-xl border border-border py-2 text-sm font-semibold text-foreground hover:bg-muted"
                 >
                   Cancelar
                 </button>
                 <button
-                  onClick={handleAddGasto}
+                  onClick={handleSaveGasto}
                   disabled={addingGasto || gastoAnalyzing || !gastoDesc.trim() || !(Number(gastoAmount) > 0) || (gastoTipo === "repartido" && gastoParticipants.length === 0)}
                   className="flex-1 rounded-xl bg-primary py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {addingGasto ? "Guardando..." : "Guardar"}
+                  {addingGasto ? "Guardando..." : editingGastoId ? "Guardar cambios" : "Guardar"}
                 </button>
               </div>
             </div>
@@ -814,12 +845,33 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
                     )}
                   </div>
                   {gasto.paid_by === currentUserId && (
-                    <button
-                      onClick={() => setDeleteGastoId(gasto.id)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                    <Popover
+                      open={openGastoMenuId === gasto.id}
+                      onOpenChange={(o) => setOpenGastoMenuId(o ? gasto.id : null)}
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                      <PopoverTrigger asChild>
+                        <button
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                          aria-label="Opciones del gasto"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="end" className="w-40 rounded-2xl p-1">
+                        <button
+                          onClick={() => { setOpenGastoMenuId(null); openEditGasto(gasto); }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                        >
+                          <Pencil className="h-4 w-4" /> Editar
+                        </button>
+                        <button
+                          onClick={() => { setOpenGastoMenuId(null); setDeleteGastoId(gasto.id); }}
+                          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-[#C2496B] hover:bg-muted"
+                        >
+                          <Trash2 className="h-4 w-4" /> Eliminar
+                        </button>
+                      </PopoverContent>
+                    </Popover>
                   )}
                 </li>
               );
