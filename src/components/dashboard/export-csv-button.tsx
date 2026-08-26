@@ -45,9 +45,18 @@ export function ExportCsvButton({ rows, plan }: { rows: MovementRow[]; plan: "fr
 
   function download() {
     const csv = toCsv(rows);
-    // BOM UTF-8: sin esto Excel no detecta la codificación y los acentos
-    // (p.ej. "Categoría") se ven como caracteres corruptos.
-    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+    // UTF-16LE con BOM: el BOM UTF-8 no lo detectan de forma fiable las apps
+    // de hoja de cálculo en móvil (Google Sheets, Excel), que acaban abriendo
+    // el CSV con otra codificación y rompiendo acentos y otros caracteres.
+    // El BOM UTF-16LE sí se reconoce de forma consistente en Excel/Sheets,
+    // tanto en escritorio como en móvil.
+    const buffer = new ArrayBuffer(2 + csv.length * 2);
+    const view = new DataView(buffer);
+    view.setUint16(0, 0xfeff, true);
+    for (let i = 0; i < csv.length; i++) {
+      view.setUint16(2 + i * 2, csv.charCodeAt(i), true);
+    }
+    const blob = new Blob([buffer], { type: "text/csv;charset=utf-16le;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
