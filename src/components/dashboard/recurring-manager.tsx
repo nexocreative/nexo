@@ -126,7 +126,9 @@ export function RecurringManager({ items }: { items: RecItem[] }) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-foreground">{r.description}</p>
-                    <p className="text-xs text-muted-foreground">Día {r.day_of_month} · confirmación mensual</p>
+                    <p className="text-xs text-muted-foreground">
+                      Día {r.day_of_month} de cada mes{!r.active && " · pausado"}
+                    </p>
                   </div>
                   <span className="text-sm font-bold text-emerald-600">{formatEUR(Number(r.amount))}</span>
                   <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
@@ -272,11 +274,11 @@ function RecurringDialog({ editing, onClose }: { editing: Editing; onClose: () =
               />
             </div>
             <div className="w-28">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Día (1-28)</label>
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Día (1-31)</label>
               <input
                 type="number"
                 min={1}
-                max={28}
+                max={31}
                 value={day}
                 onChange={(e) => setDay(e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/15"

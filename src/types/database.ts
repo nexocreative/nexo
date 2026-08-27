@@ -46,7 +46,7 @@ export interface RecurringRule {
   amount: number;
   category: string | null;
   description: string | null;
-  day_of_month: number; // 1..28
+  day_of_month: number; // 1..31 (se recorta al último día real del mes al generar la transacción)
   active: boolean;
   /** "YYYY-MM" del último mes en que se generó la transacción. */
   last_generated_month: string | null;

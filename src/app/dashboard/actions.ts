@@ -274,7 +274,7 @@ const recurringSchema = z.object({
   amount: z.coerce.number().positive("El importe debe ser mayor que 0"),
   category: z.string().trim().min(1).max(60).nullable().optional(),
   description: z.string().trim().min(1, "El concepto es obligatorio").max(120, "El concepto no puede superar los 120 caracteres"),
-  day_of_month: z.coerce.number().int().min(1, "El día debe estar entre 1 y 28").max(28, "El día debe estar entre 1 y 28"),
+  day_of_month: z.coerce.number().int().min(1, "El día debe estar entre 1 y 31").max(31, "El día debe estar entre 1 y 31"),
   active: z.boolean().optional(),
 });
 
@@ -289,13 +289,13 @@ export async function createRecurring(input: unknown): Promise<ActionResult> {
     user_id: userId,
     type: d.type,
     amount: d.amount,
-    category: d.type === "income" ? null : d.category ?? "otros",
+    category: d.type === "income" ? d.category ?? null : d.category ?? "otros",
     description: d.description,
     day_of_month: d.day_of_month,
     active: true,
   });
   if (error) return { ok: false, error: error.message };
-  // Contabiliza ya el gasto fijo de este mes.
+  // Contabiliza ya el movimiento fijo de este mes.
   await materializeRecurring(userId).catch(() => {});
   revalidatePath("/dashboard", "layout");
   return { ok: true };
@@ -314,7 +314,7 @@ export async function updateRecurring(id: string, input: unknown): Promise<Actio
   if (d.description !== undefined) patch.description = d.description;
   if (d.day_of_month !== undefined) patch.day_of_month = d.day_of_month;
   if (d.active !== undefined) patch.active = d.active;
-  if (d.category !== undefined) patch.category = d.type === "income" ? null : d.category;
+  if (d.category !== undefined) patch.category = d.category;
   const { error } = await supabaseAdmin()
     .from("recurring_rules")
     .update(patch)
@@ -361,48 +361,6 @@ export async function deleteRecurring(id: string): Promise<ActionResult> {
     .eq("id", id)
     .eq("user_id", userId);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/dashboard", "layout");
-  return { ok: true };
-}
-
-// --- Confirmación de nómina mensual ----------------------------------------
-
-export async function confirmNomina(input: {
-  isUsual: boolean;
-  amount?: number;
-}): Promise<ActionResult> {
-  const userId = await requireUserId();
-  const { data: rules } = await supabaseAdmin()
-    .from("recurring_rules")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("type", "income")
-    .eq("active", true)
-    .limit(1);
-  const rule = rules?.[0];
-  if (!rule) return { ok: false, error: "No hay nómina configurada" };
-
-  const amount = input.isUsual ? Number(rule.amount) : Number(input.amount);
-  if (!amount || amount <= 0) return { ok: false, error: "Importe no válido" };
-
-  const { error } = await supabaseAdmin().from("transactions").insert({
-    user_id: userId,
-    type: "income",
-    amount,
-    category: null,
-    description: input.isUsual ? "Nómina mensual" : "Nómina (ajustada)",
-    merchant: rule.description ?? "Nómina",
-    occurred_at: new Date().toISOString().slice(0, 10),
-    source: "recurring",
-    recurring_rule_id: rule.id,
-  });
-  if (error) return { ok: false, error: error.message };
-
-  await supabaseAdmin()
-    .from("recurring_rules")
-    .update({ last_generated_month: monthKey(new Date()) })
-    .eq("id", rule.id);
-
   revalidatePath("/dashboard", "layout");
   return { ok: true };
 }

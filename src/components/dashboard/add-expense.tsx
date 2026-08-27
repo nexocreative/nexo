@@ -4,14 +4,15 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Camera, Mic, PenLine, Receipt, Check, Upload, Loader2, Square, TrendingUp, FileSpreadsheet, ArrowLeft, Lock, Plus } from "lucide-react";
+import { Camera, Mic, PenLine, Receipt, Check, Upload, Loader2, Square, TrendingUp, FileSpreadsheet, ArrowLeft, Lock, Plus, Repeat } from "lucide-react";
 import { PALETTE, getCategory } from "@/lib/constants";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
 import { useCategories } from "@/components/dashboard/categories-provider";
 import { CategoryFormDialog } from "@/components/dashboard/category-form-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Switch } from "@/components/ui/switch";
 import { ImportarSection } from "@/components/dashboard/import-section";
-import { createTransaction, createIncome, type BudgetAlert } from "@/app/dashboard/actions";
+import { createTransaction, createIncome, createRecurring, type BudgetAlert } from "@/app/dashboard/actions";
 import { formatEUR, todayLocalISO } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { upgradeToast } from "@/lib/upgrade-toast";
@@ -55,6 +56,58 @@ function AiTrialLocked({ label }: { label: string }) {
 }
 
 const NEW_CATEGORY = "__new__";
+
+/** Día del mes (1-31) a partir de una fecha "YYYY-MM-DD", para usarlo como día por defecto de un movimiento fijo. */
+function dayFromISO(iso: string): number {
+  const d = Number(iso.slice(8, 10));
+  return Math.min(Math.max(d || 1, 1), 31);
+}
+
+/** Interruptor "Repetir cada mes" + selector de día, compartido entre gastos e ingresos fijos. */
+function FixedToggle({
+  checked,
+  onCheckedChange,
+  day,
+  onDayChange,
+}: {
+  checked: boolean;
+  onCheckedChange: (v: boolean) => void;
+  day: string;
+  onDayChange: (v: string) => void;
+}) {
+  return (
+    <div className="rounded-xl border border-border/60 bg-muted/30 p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
+            <Repeat className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-foreground">Repetir cada mes</p>
+            <p className="text-xs text-muted-foreground">Se añadirá solo cada mes a partir de ahora</p>
+          </div>
+        </div>
+        <Switch checked={checked} onCheckedChange={onCheckedChange} />
+      </div>
+      {checked && (
+        <div className="mt-3 flex items-center gap-2">
+          <label htmlFor="fijo-dia" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Día del mes
+          </label>
+          <input
+            id="fijo-dia"
+            type="number"
+            min={1}
+            max={31}
+            value={day}
+            onChange={(e) => onDayChange(e.target.value)}
+            className="w-20 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/15"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
 
 const expenseMethods: { key: ExpenseMethod; title: string; desc: string; icon: typeof Camera; bg: string; fg: string }[] = [
   { key: "photo", title: "Foto Ticket", desc: "La IA extrae los datos del recibo.", icon: Camera, bg: PALETTE.mintSoft, fg: PALETTE.mintInk },
@@ -137,6 +190,8 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
   const [detected, setDetected] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const [analyzing, setAnalyzing] = React.useState(false);
+  const [fixed, setFixed] = React.useState(false);
+  const [fixedDay, setFixedDay] = React.useState(String(dayFromISO(todayLocalISO())));
   const [receiptPath, setReceiptPath] = React.useState<string | null>(null);
   const [preview, setPreview] = React.useState<string | null>(null);
   const [recording, setRecording] = React.useState(false);
@@ -249,20 +304,29 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
 
   async function confirm() {
     if (!amount || Number(amount) <= 0) { toast.error("Indica un importe válido"); return; }
+    if (fixed && !merchant.trim()) { toast.error("Indica un comercio o concepto para hacerlo fijo"); return; }
     setPending(true);
     try {
-      const res = await createTransaction({
-        type: "expense",
-        amount: Number(amount),
-        category,
-        merchant: merchant || undefined,
-        occurred_at: date,
-        source: method,
-        receipt_url: receiptPath,
-      });
+      const res = fixed
+        ? await createRecurring({
+            type: "expense",
+            amount: Number(amount),
+            category,
+            description: merchant.trim(),
+            day_of_month: Number(fixedDay),
+          })
+        : await createTransaction({
+            type: "expense",
+            amount: Number(amount),
+            category,
+            merchant: merchant || undefined,
+            occurred_at: date,
+            source: method,
+            receipt_url: receiptPath,
+          });
       if (res.ok) {
-        toast.success("Gasto registrado");
-        notifyBudgetAlerts(res.alerts);
+        toast.success(fixed ? "Gasto fijo añadido" : "Gasto registrado");
+        if (!fixed) notifyBudgetAlerts((res as { alerts?: BudgetAlert[] }).alerts);
         router.push("/dashboard/movimientos");
       } else toast.error(res.error);
     } catch {
@@ -388,6 +452,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
                 <label htmlFor="gasto-fecha" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha</label>
                 <DatePicker id="gasto-fecha" value={date} onChange={setDate} className="mt-1.5" />
               </div>
+              <FixedToggle checked={fixed} onCheckedChange={setFixed} day={fixedDay} onDayChange={setFixedDay} />
             </>
           )}
 
@@ -448,7 +513,10 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
             <div className="space-y-4 p-6">
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Comercio" value={merchant || "—"} />
-                <Field label="Fecha" value={new Date(date).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })} />
+                <Field
+                  label={fixed ? "Se repite" : "Fecha"}
+                  value={fixed ? `Día ${fixedDay} de cada mes` : new Date(date).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}
+                />
               </div>
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Categoría</p>
@@ -462,7 +530,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
                 onClick={confirm}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-transform hover:-translate-y-0.5 disabled:opacity-60"
               >
-                <Check className="h-4 w-4" /> Confirmar gasto
+                <Check className="h-4 w-4" /> {fixed ? "Confirmar gasto fijo" : "Confirmar gasto"}
               </button>
             </div>
           </div>
@@ -483,6 +551,8 @@ function IngresosSection({ incomeCategories, aiTrial }: { incomeCategories: stri
   const [detected, setDetected] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const [analyzing, setAnalyzing] = React.useState(false);
+  const [fixed, setFixed] = React.useState(false);
+  const [fixedDay, setFixedDay] = React.useState(String(dayFromISO(todayLocalISO())));
   const [recording, setRecording] = React.useState(false);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const chunksRef = React.useRef<Blob[]>([]);
@@ -560,14 +630,24 @@ function IngresosSection({ incomeCategories, aiTrial }: { incomeCategories: stri
     if (!finalCategory) { toast.error("Indica una categoría"); return; }
     setPending(true);
     try {
-      const res = await createIncome({
-        amount: Number(amount),
-        category: finalCategory,
-        description,
-        occurred_at: date,
-      });
-      if (res.ok) { toast.success("Ingreso registrado"); router.push("/dashboard/movimientos"); }
-      else toast.error(res.error);
+      const res = fixed
+        ? await createRecurring({
+            type: "income",
+            amount: Number(amount),
+            category: finalCategory,
+            description: description.trim() || finalCategory,
+            day_of_month: Number(fixedDay),
+          })
+        : await createIncome({
+            amount: Number(amount),
+            category: finalCategory,
+            description,
+            occurred_at: date,
+          });
+      if (res.ok) {
+        toast.success(fixed ? "Ingreso fijo añadido" : "Ingreso registrado");
+        router.push("/dashboard/movimientos");
+      } else toast.error(res.error);
     } catch {
       toast.error("Error de conexión al guardar el ingreso");
     } finally {
@@ -664,6 +744,7 @@ function IngresosSection({ incomeCategories, aiTrial }: { incomeCategories: stri
                 <label htmlFor="ingreso-fecha" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha</label>
                 <DatePicker id="ingreso-fecha" value={date} onChange={setDate} className="mt-1.5" />
               </div>
+              <FixedToggle checked={fixed} onCheckedChange={setFixed} day={fixedDay} onDayChange={setFixedDay} />
             </>
           )}
 
@@ -720,7 +801,10 @@ function IngresosSection({ incomeCategories, aiTrial }: { incomeCategories: stri
             <div className="space-y-4 p-6">
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Descripción" value={description || "—"} />
-                <Field label="Fecha" value={new Date(date).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })} />
+                <Field
+                  label={fixed ? "Se repite" : "Fecha"}
+                  value={fixed ? `Día ${fixedDay} de cada mes` : new Date(date).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}
+                />
               </div>
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Categoría</p>
@@ -731,7 +815,7 @@ function IngresosSection({ incomeCategories, aiTrial }: { incomeCategories: stri
                 onClick={confirm}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-transform hover:-translate-y-0.5 disabled:opacity-60"
               >
-                <Check className="h-4 w-4" /> Confirmar ingreso
+                <Check className="h-4 w-4" /> {fixed ? "Confirmar ingreso fijo" : "Confirmar ingreso"}
               </button>
             </div>
           </div>

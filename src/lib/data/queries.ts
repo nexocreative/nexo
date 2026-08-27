@@ -97,9 +97,9 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 // ---------------------------------------------------------------------------
 
 /**
- * Garantiza que cada GASTO fijo activo tenga su transacción del mes en curso
- * (se contabiliza automáticamente). Idempotente: solo crea las que falten.
- * Los INGRESOS fijos (nómina) NO se materializan: requieren confirmación manual.
+ * Garantiza que cada movimiento fijo activo (gasto o ingreso) tenga su
+ * transacción del mes en curso (se contabiliza automáticamente, igual que
+ * un gasto normal). Idempotente: solo crea las que falten.
  */
 export async function materializeRecurring(userId: string): Promise<void> {
   const now = new Date();
@@ -109,7 +109,6 @@ export async function materializeRecurring(userId: string): Promise<void> {
     .from("recurring_rules")
     .select("*")
     .eq("user_id", userId)
-    .eq("type", "expense")
     .eq("active", true);
   const rules = (rawRules as RecurringRule[]) ?? [];
   const due = rules.filter((r) => r.last_generated_month !== mk);
@@ -129,16 +128,19 @@ export async function materializeRecurring(userId: string): Promise<void> {
 
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
+  // Si el día configurado no existe este mes (p.ej. 31 en abril, o 29-31 en
+  // febrero), se recorta al último día real del mes en curso.
+  const lastDayOfMonth = endOfMonth(now).getDate();
   const toInsert = due
     .filter((r) => !already.has(r.id))
     .map((r) => ({
       user_id: userId,
-      type: "expense" as const,
+      type: r.type,
       amount: r.amount,
-      category: r.category ?? "otros",
+      category: r.type === "expense" ? r.category ?? "otros" : r.category,
       description: r.description,
       merchant: r.description,
-      occurred_at: `${y}-${m}-${String(Math.min(r.day_of_month, 28)).padStart(2, "0")}`,
+      occurred_at: `${y}-${m}-${String(Math.min(r.day_of_month, lastDayOfMonth)).padStart(2, "0")}`,
       source: "recurring" as const,
       recurring_rule_id: r.id,
     }));
@@ -175,7 +177,6 @@ export interface DashboardData {
   budgetState: BudgetState;
   topAlert: { cat: CategoryDef; spent: number; limit: number; pct: number } | null;
   recent: RecentItem[];
-  nomina: { needsConfirmation: boolean; expected: number } | null;
   bars: { month: string; income: number; expense: number }[];
   savings: { thisMonth: number; monthlyPlan: number; total: number };
 }
@@ -186,7 +187,7 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
   const end = isoDate(endOfMonth(now));
   const barsFrom = isoDate(startOfMonth(subMonths(now, 5)));
 
-  const [{ data: monthTx }, { data: recentTx }, profile, { data: budgets }, { data: rules }, { data: barsTx }, { data: savingsEntries }, { data: savingsCats }, categories] =
+  const [{ data: monthTx }, { data: recentTx }, profile, { data: budgets }, { data: barsTx }, { data: savingsEntries }, { data: savingsCats }, categories] =
     await Promise.all([
       supabaseAdmin()
         .from("transactions")
@@ -205,12 +206,6 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
         .limit(5),
       getProfile(userId),
       supabaseAdmin().from("category_budgets").select("*").eq("user_id", userId),
-      supabaseAdmin()
-        .from("recurring_rules")
-        .select("*")
-        .eq("user_id", userId)
-        .eq("type", "income")
-        .eq("active", true),
       supabaseAdmin()
         .from("transactions")
         .select("*")
@@ -272,14 +267,6 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
     }
   }
 
-  // Nómina: ¿hay regla de ingreso recurrente sin generar este mes?
-  const nominaRule = (rules as RecurringRule[])?.[0] ?? null;
-  let nomina: DashboardData["nomina"] = null;
-  if (nominaRule) {
-    const already = incomes.some((i) => i.recurring_rule_id === nominaRule.id);
-    nomina = { needsConfirmation: !already, expected: Number(nominaRule.amount) };
-  }
-
   // Últimos movimientos: transacciones + aportes de ahorro, ordenados por fecha.
   const recentTxItems: RecentItem[] = ((recentTx as Transaction[]) ?? []).map((t) => withCategory(t, categories)).map((t) => ({
     id: t.id,
@@ -319,7 +306,6 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
     budgetState: monthlyBudget ? budgetState(monthExpense, monthlyBudget) : "ok",
     topAlert,
     recent,
-    nomina,
     bars,
     savings,
   };

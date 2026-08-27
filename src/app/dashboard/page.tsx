@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Plus, TrendingUp, AlertTriangle, ShieldCheck, Banknote, PiggyBank } from "lucide-react";
 import { requireUserId, getDashboard, getCategories } from "@/lib/data/queries";
-import { NominaCard } from "@/components/dashboard/nomina-card";
 import { IncomeExpenseBars } from "@/components/charts/income-expense-bars";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
 import { formatEUR } from "@/lib/format";
@@ -134,9 +133,8 @@ export default async function DashboardPage() {
       {/* Columna derecha (1/3): Nómina/Alerta, Ahorro del mes. Misma lógica
           de "contents" que la columna izquierda. */}
       <div className="contents lg:flex lg:flex-1 lg:flex-col lg:gap-6">
-      {/* Nómina + Todo bajo control (móvil: 4) */}
+      {/* Todo bajo control (móvil: 4) */}
       <div className="order-4 flex flex-col gap-6 lg:order-none">
-        {d.nomina?.needsConfirmation && <NominaCard expected={d.nomina.expected} />}
         <AlertCard d={d} />
       </div>
 
