@@ -929,7 +929,34 @@ export async function renameGrupo(grupoId: string, name: string): Promise<Action
   return { ok: true };
 }
 
-export async function createGrupo(name: string): Promise<ActionResult & { id?: string }> {
+const fondoComunSchema = z.object({
+  fondoComun: z.boolean(),
+  fondoComunTotal: z.coerce.number().positive().nullable().optional(),
+});
+
+/** Activa/desactiva el fondo común de un grupo y fija (opcionalmente) su importe total. */
+export async function updateGrupoFondoComun(grupoId: string, input: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const parsed = fondoComunSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  const d = parsed.data;
+  const { error } = await supabaseAdmin()
+    .from("grupos")
+    .update({
+      fondo_comun: d.fondoComun,
+      fondo_comun_total: d.fondoComun ? d.fondoComunTotal ?? null : null,
+    })
+    .eq("id", grupoId)
+    .eq("created_by", userId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dashboard/juntos");
+  return { ok: true };
+}
+
+export async function createGrupo(
+  name: string,
+  opts?: { fondoComun?: boolean; fondoComunTotal?: number | null },
+): Promise<ActionResult & { id?: string }> {
   const userId = await requireUserId();
   const trimmed = name.trim();
   if (!trimmed || trimmed.length > 80) return { ok: false, error: "Nombre inválido" };
@@ -938,7 +965,12 @@ export async function createGrupo(name: string): Promise<ActionResult & { id?: s
 
   const { data: grupo, error: e1 } = await supabaseAdmin()
     .from("grupos")
-    .insert({ name: trimmed, created_by: userId })
+    .insert({
+      name: trimmed,
+      created_by: userId,
+      fondo_comun: opts?.fondoComun ?? false,
+      fondo_comun_total: opts?.fondoComun && opts.fondoComunTotal ? opts.fondoComunTotal : null,
+    })
     .select("id")
     .single();
   if (e1 || !grupo) return { ok: false, error: e1?.message ?? "Error al crear el grupo" };

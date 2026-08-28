@@ -1059,7 +1059,7 @@ export async function getGrupos(userId: string): Promise<GruposData> {
   );
 
   const grupos: GrupoConDetalle[] = (gruposRaw ?? []).map(
-    (g: { id: string; name: string; created_by: string; created_at: string }) => {
+    (g: { id: string; name: string; created_by: string; created_at: string; fondo_comun: boolean; fondo_comun_total: number | null }) => {
       const grupoMiembros: GrupoMiembro[] = miembros
         .filter((m) => m.grupo_id === g.id)
         .map((m) => ({
@@ -1128,10 +1128,17 @@ export async function getGrupos(userId: string): Promise<GruposData> {
           };
         });
 
+      const fondoComunGastado = grupoGastos
+        .filter((gasto) => gasto.tipo === "bote")
+        .reduce((a, gasto) => a + gasto.amount, 0);
+
       return {
         id: g.id,
         name: g.name,
         created_by: g.created_by,
+        fondo_comun: g.fondo_comun,
+        fondo_comun_total: g.fondo_comun_total !== null ? Number(g.fondo_comun_total) : null,
+        fondoComunGastado,
         members: grupoMiembros,
         gastos: grupoGastos,
         balances,

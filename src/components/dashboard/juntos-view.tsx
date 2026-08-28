@@ -26,12 +26,14 @@ import {
   Upload,
   Lock,
   Info,
+  Wallet,
 } from "lucide-react";
 import {
   createGrupo,
   deleteGrupo,
   leaveGrupo,
   renameGrupo,
+  updateGrupoFondoComun,
   inviteGrupoMember,
   respondToGrupoInvite,
   addGrupoGasto,
@@ -46,6 +48,7 @@ import { upgradeToast } from "@/lib/upgrade-toast";
 import { PALETTE } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 import type { AiTrial } from "@/components/dashboard/add-expense";
 import { FormSelect } from "@/components/dashboard/form-select";
 import type { GruposData, GrupoConDetalle } from "@/types/database";
@@ -158,7 +161,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
   const [gastoDate, setGastoDate] = React.useState(new Date().toISOString().slice(0, 10));
   const [gastoPaidBy, setGastoPaidBy] = React.useState(currentUserId);
   const [gastoParticipants, setGastoParticipants] = React.useState<string[]>(acceptedIds);
-  const [gastoTipo, setGastoTipo] = React.useState<"repartido" | "bote">("repartido");
+  const [gastoTipo, setGastoTipo] = React.useState<"repartido" | "bote">(grupo.fondo_comun ? "bote" : "repartido");
   const [addingGasto, setAddingGasto] = React.useState(false);
 
   // Captura por voz/ticket para añadir gasto
@@ -195,7 +198,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     setGastoDetected(false);
     setGastoPreview(null);
     setGastoRecording(false);
-    setGastoTipo("repartido");
+    setGastoTipo(grupo.fondo_comun ? "bote" : "repartido");
   }
 
   // Limpia el formulario completo (además de la captura IA): se usa al
@@ -457,19 +460,60 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     };
   });
 
+  const fondoComunPct =
+    grupo.fondo_comun_total && grupo.fondo_comun_total > 0
+      ? Math.min((grupo.fondoComunGastado / grupo.fondo_comun_total) * 100, 100)
+      : null;
+
   return (
     <div className="space-y-6">
+      {/* Fondo común */}
+      {(grupo.fondo_comun || grupo.fondoComunGastado > 0) && (
+        <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary">
+              <Wallet className="h-[18px] w-[18px]" />
+            </span>
+            <p className="text-sm font-bold text-foreground">Fondo común</p>
+          </div>
+
+          <div className="mt-4 flex items-baseline gap-2">
+            <p className="text-3xl font-extrabold tracking-tight text-foreground">
+              {formatEUR(grupo.fondoComunGastado)}
+            </p>
+            <p className="text-sm font-medium text-muted-foreground">
+              gastado{grupo.fondo_comun_total ? ` de ${formatEUR(grupo.fondo_comun_total)}` : ""}
+            </p>
+          </div>
+
+          {fondoComunPct !== null && (
+            <>
+              <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${fondoComunPct}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-xs font-semibold text-muted-foreground">
+                {Math.round(fondoComunPct)}% del fondo gastado
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
       {/* Resumen visual */}
       {totalGastado > 0 && (
         <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
           {/* Total */}
           <div className="mb-5">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Total gastado
+              Total repartido
             </p>
             <p className="mt-0.5 text-3xl font-extrabold tracking-tight text-foreground">
               {formatEUR(totalGastado)}
             </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Sin contar el fondo común</p>
           </div>
 
           {/* Barras por persona */}
@@ -735,12 +779,11 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
                         </PopoverContent>
                       </Popover>
                     </div>
-                    <input
+                    <Switch
                       id="gasto-bote-toggle"
-                      type="checkbox"
                       checked={gastoTipo === "bote"}
-                      onChange={(e) => setGastoTipo(e.target.checked ? "bote" : "repartido")}
-                      className="h-4 w-4 shrink-0 rounded accent-primary"
+                      onCheckedChange={(checked) => setGastoTipo(checked ? "bote" : "repartido")}
+                      className="shrink-0"
                     />
                   </div>
 
@@ -1044,6 +1087,12 @@ function GrupoDetail({
   const [editingName, setEditingName] = React.useState(false);
   const [nameValue, setNameValue] = React.useState(grupo.name);
   const [savingName, setSavingName] = React.useState(false);
+  const [showFondoComun, setShowFondoComun] = React.useState(false);
+  const [fondoComunEnabled, setFondoComunEnabled] = React.useState(grupo.fondo_comun);
+  const [fondoComunTotalValue, setFondoComunTotalValue] = React.useState(
+    grupo.fondo_comun_total ? String(grupo.fondo_comun_total) : "",
+  );
+  const [savingFondoComun, setSavingFondoComun] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -1066,6 +1115,27 @@ function GrupoDetail({
     } finally {
       setSavingName(false);
       setEditingName(false);
+    }
+  }
+
+  async function handleSaveFondoComun() {
+    setSavingFondoComun(true);
+    try {
+      const res = await updateGrupoFondoComun(grupo.id, {
+        fondoComun: fondoComunEnabled,
+        fondoComunTotal: fondoComunTotalValue ? Number(fondoComunTotalValue) : null,
+      });
+      if (res.ok) {
+        toast.success("Fondo común actualizado");
+        setShowFondoComun(false);
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    } catch {
+      toast.error("Error de conexión al guardar");
+    } finally {
+      setSavingFondoComun(false);
     }
   }
 
@@ -1137,6 +1207,20 @@ function GrupoDetail({
                   Editar nombre
                 </button>
               )}
+              {grupo.created_by === currentUserId && (
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    setFondoComunEnabled(grupo.fondo_comun);
+                    setFondoComunTotalValue(grupo.fondo_comun_total ? String(grupo.fondo_comun_total) : "");
+                    setShowFondoComun(true);
+                  }}
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+                >
+                  <Wallet className="h-4 w-4" />
+                  Fondo común
+                </button>
+              )}
               <button
                 onClick={() => { setShowMenu(false); setShowLeaveConfirm(true); }}
                 className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-medium text-red-500 hover:bg-muted"
@@ -1150,6 +1234,53 @@ function GrupoDetail({
       </div>
 
       <GrupoBody grupo={grupo} currentUserId={currentUserId} aiTrial={aiTrial} />
+
+      {/* Modal fondo común */}
+      <Dialog open={showFondoComun} onOpenChange={setShowFondoComun}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Fondo común</DialogTitle>
+            <DialogDescription className="sr-only">
+              Activa el fondo común y, si lo conoces, su importe total
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-xl bg-muted/50 px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-foreground">Activar fondo común</p>
+                <p className="text-xs text-muted-foreground">Los gastos nuevos vendrán premarcados como &quot;del fondo&quot;</p>
+              </div>
+              <Switch checked={fondoComunEnabled} onCheckedChange={setFondoComunEnabled} className="shrink-0" />
+            </div>
+            {fondoComunEnabled && (
+              <div>
+                <label htmlFor="fondo-total" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Importe total del fondo (opcional)
+                </label>
+                <input
+                  id="fondo-total"
+                  type="number"
+                  step="0.01"
+                  value={fondoComunTotalValue}
+                  onChange={(e) => setFondoComunTotalValue(e.target.value)}
+                  placeholder="Ej. 500"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/15"
+                />
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Si lo indicas, se mostrará el % gastado del fondo. Puedes dejarlo en blanco y añadirlo más adelante.
+                </p>
+              </div>
+            )}
+            <button
+              onClick={handleSaveFondoComun}
+              disabled={savingFondoComun}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+            >
+              <Check className="h-4 w-4" /> Guardar
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal confirmar abandonar/eliminar grupo */}
       {showLeaveConfirm && (
@@ -1191,19 +1322,30 @@ export function JuntosView({ data, currentUserId, aiTrial }: Props) {
   const [selectedGrupoId, setSelectedGrupoId] = React.useState<string | null>(() => searchParams.get("grupo"));
   const [showCreate, setShowCreate] = React.useState(false);
   const [newName, setNewName] = React.useState("");
+  const [newFondoComun, setNewFondoComun] = React.useState(false);
+  const [newFondoComunTotal, setNewFondoComunTotal] = React.useState("");
   const [creating, setCreating] = React.useState(false);
   const [respondingId, setRespondingId] = React.useState<string | null>(null);
 
   const selectedGrupo = data.grupos.find((g) => g.id === selectedGrupoId) ?? null;
 
+  function resetCreateForm() {
+    setNewName("");
+    setNewFondoComun(false);
+    setNewFondoComunTotal("");
+  }
+
   async function handleCreate() {
     if (!newName.trim()) return;
     setCreating(true);
-    const res = await createGrupo(newName.trim());
+    const res = await createGrupo(newName.trim(), {
+      fondoComun: newFondoComun,
+      fondoComunTotal: newFondoComunTotal ? Number(newFondoComunTotal) : null,
+    });
     setCreating(false);
     if (res.ok) {
       toast.success("Grupo creado");
-      setNewName("");
+      resetCreateForm();
       setShowCreate(false);
       router.refresh();
       if ("id" in res && res.id) setSelectedGrupoId(res.id);
@@ -1282,9 +1424,28 @@ export function JuntosView({ data, currentUserId, aiTrial }: Props) {
               onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
               className="mt-4 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm outline-none focus:border-primary/50"
             />
+
+            <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/50 px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-foreground">Es un fondo común</p>
+                <p className="text-xs text-muted-foreground">Los gastos vendrán premarcados como &quot;del fondo&quot;</p>
+              </div>
+              <Switch checked={newFondoComun} onCheckedChange={setNewFondoComun} className="shrink-0" />
+            </div>
+            {newFondoComun && (
+              <input
+                type="number"
+                step="0.01"
+                placeholder="Importe total del fondo (opcional)"
+                value={newFondoComunTotal}
+                onChange={(e) => setNewFondoComunTotal(e.target.value)}
+                className="mt-3 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm outline-none focus:border-primary/50"
+              />
+            )}
+
             <div className="mt-5 flex gap-3">
               <button
-                onClick={() => { setShowCreate(false); setNewName(""); }}
+                onClick={() => { setShowCreate(false); resetCreateForm(); }}
                 className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-foreground hover:bg-muted"
               >
                 Cancelar

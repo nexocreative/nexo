@@ -123,6 +123,10 @@ export interface Grupo {
   name: string;
   created_by: string;
   created_at: string;
+  /** Si es true, los gastos nuevos vienen premarcados como "del fondo común" (tipo "bote"). */
+  fondo_comun: boolean;
+  /** Importe total del fondo común, si se conoce (para mostrar % gastado). */
+  fondo_comun_total: number | null;
 }
 
 export interface GrupoMiembro {
@@ -192,6 +196,10 @@ export interface GrupoConDetalle {
   id: string;
   name: string;
   created_by: string;
+  fondo_comun: boolean;
+  fondo_comun_total: number | null;
+  /** Suma de los gastos tipo "bote" (fondo común) del grupo. */
+  fondoComunGastado: number;
   members: GrupoMiembro[];
   gastos: (GrupoGasto & { partes: GrupoGastoParte[]; paid_by_name: string | null })[];
   balances: GrupoBalance[];
