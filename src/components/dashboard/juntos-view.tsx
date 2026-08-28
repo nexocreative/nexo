@@ -27,6 +27,7 @@ import {
   Lock,
   Info,
   Wallet,
+  ChevronDown,
 } from "lucide-react";
 import {
   createGrupo,
@@ -49,6 +50,12 @@ import { PALETTE } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import type { AiTrial } from "@/components/dashboard/add-expense";
 import { FormSelect } from "@/components/dashboard/form-select";
 import type { GruposData, GrupoConDetalle } from "@/types/database";
@@ -171,6 +178,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
   const [gastoPreview, setGastoPreview] = React.useState<string | null>(null);
   const [gastoRecording, setGastoRecording] = React.useState(false);
   const gastoFileRef = React.useRef<HTMLInputElement>(null);
+  const gastoCameraFileRef = React.useRef<HTMLInputElement>(null);
   const gastoMediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const gastoChunksRef = React.useRef<Blob[]>([]);
   const gastoMountedRef = React.useRef(true);
@@ -666,6 +674,14 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
                     className="hidden"
                     onChange={(e) => { const f = e.target.files?.[0]; if (f) analyzeGastoPhoto(f); }}
                   />
+                  <input
+                    ref={gastoCameraFileRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) analyzeGastoPhoto(f); }}
+                  />
                   <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl" style={{ backgroundColor: PALETTE.mintSoft, color: PALETTE.mintInk }}>
                     {gastoAnalyzing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
                   </span>
@@ -673,14 +689,26 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
                     {gastoAnalyzing ? "Analizando el ticket con IA…" : "Sube o haz una foto del ticket"}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">Extraemos comercio, importe y fecha.</p>
-                  <button
-                    type="button"
-                    onClick={() => gastoFileRef.current?.click()}
-                    disabled={gastoAnalyzing}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-                  >
-                    <Upload className="h-4 w-4" /> {gastoAnalyzing ? "Procesando…" : "Subir / hacer foto"}
-                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={gastoAnalyzing}
+                        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                      >
+                        <Upload className="h-4 w-4" /> {gastoAnalyzing ? "Procesando…" : "Añadir foto"}
+                        {!gastoAnalyzing && <ChevronDown className="h-4 w-4 opacity-80" />}
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center">
+                      <DropdownMenuItem onSelect={() => gastoCameraFileRef.current?.click()} className="cursor-pointer gap-2 py-2.5">
+                        <Camera className="h-4 w-4" /> Hacer foto
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => gastoFileRef.current?.click()} className="cursor-pointer gap-2 py-2.5">
+                        <Upload className="h-4 w-4" /> Elegir de galería
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               ) : showGastoCapture && gastoMethod === "voice" && aiTrial && aiTrial.voice <= 0 ? (
                 <GastoAiLocked />

@@ -7,6 +7,12 @@ import { toast } from "sonner";
 import { Palmtree, Plus, Plane, Check, Luggage, Camera, Mic, PenLine, Upload, Loader2, Square, BedDouble, Bus, Car, UtensilsCrossed, Ticket, Gamepad2, ShoppingBag, Shield, Package, Pencil, Trash2, X, ChevronDown, Users, MoreHorizontal, Link2Off, ArrowRight, type LucideIcon } from "lucide-react";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { DatePicker } from "@/components/ui/date-picker";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { FormSelect } from "@/components/dashboard/form-select";
 import {
   Dialog,
@@ -693,6 +699,7 @@ function AddExpenseCard({
   const [recording, setRecording] = React.useState(false);
   const [detected, setDetected] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const cameraFileRef = React.useRef<HTMLInputElement>(null);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const chunksRef = React.useRef<Blob[]>([]);
   const mountedRef = React.useRef(true);
@@ -875,19 +882,39 @@ function AddExpenseCard({
               className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) analyzePhoto(f); }}
             />
+            <input
+              ref={cameraFileRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) analyzePhoto(f); }}
+            />
             <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl" style={{ backgroundColor: PALETTE.lilaSoft, color: PALETTE.lilaInk }}>
               {analyzing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
             </span>
             <p className="mt-2 text-xs font-semibold text-foreground">
               {analyzing ? "Analizando con IA…" : "Sube o haz una foto del ticket"}
             </p>
-            <button
-              onClick={() => fileRef.current?.click()}
-              disabled={analyzing}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-            >
-              <Upload className="h-3.5 w-3.5" /> {analyzing ? "Procesando…" : "Subir / hacer foto"}
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  disabled={analyzing}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                >
+                  <Upload className="h-3.5 w-3.5" /> {analyzing ? "Procesando…" : "Añadir foto"}
+                  {!analyzing && <ChevronDown className="h-3.5 w-3.5 opacity-80" />}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="center">
+                <DropdownMenuItem onSelect={() => cameraFileRef.current?.click()} className="cursor-pointer gap-2 py-2.5">
+                  <Camera className="h-4 w-4" /> Hacer foto
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => fileRef.current?.click()} className="cursor-pointer gap-2 py-2.5">
+                  <Upload className="h-4 w-4" /> Elegir de galería
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
 

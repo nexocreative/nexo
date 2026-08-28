@@ -4,13 +4,19 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Camera, Mic, PenLine, Receipt, Check, Upload, Loader2, Square, TrendingUp, FileSpreadsheet, ArrowLeft, Lock, Plus, Repeat } from "lucide-react";
+import { Camera, Mic, PenLine, Receipt, Check, Upload, Loader2, Square, TrendingUp, FileSpreadsheet, ArrowLeft, Lock, Plus, Repeat, ChevronDown } from "lucide-react";
 import { PALETTE, getCategory } from "@/lib/constants";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
 import { useCategories } from "@/components/dashboard/categories-provider";
 import { CategoryFormDialog } from "@/components/dashboard/category-form-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Switch } from "@/components/ui/switch";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { ImportarSection } from "@/components/dashboard/import-section";
 import { createTransaction, createIncome, createRecurring, type BudgetAlert } from "@/app/dashboard/actions";
 import { formatEUR, todayLocalISO } from "@/lib/format";
@@ -196,6 +202,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
   const [preview, setPreview] = React.useState<string | null>(null);
   const [recording, setRecording] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  const cameraFileRef = React.useRef<HTMLInputElement>(null);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const chunksRef = React.useRef<Blob[]>([]);
   const mountedRef = React.useRef(true);
@@ -375,6 +382,14 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
                 className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) analyzePhoto(f); }}
               />
+              <input
+                ref={cameraFileRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) analyzePhoto(f); }}
+              />
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: PALETTE.lilaSoft, color: PALETTE.lilaInk }}>
                 {analyzing ? <Loader2 className="h-6 w-6 animate-spin" /> : <Camera className="h-6 w-6" />}
               </span>
@@ -382,13 +397,25 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
                 {analyzing ? "Analizando el ticket con IA…" : "Sube o haz una foto del ticket"}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">La IA extraerá comercio, importe, fecha y categoría.</p>
-              <button
-                onClick={() => fileRef.current?.click()}
-                disabled={analyzing}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-              >
-                <Upload className="h-4 w-4" /> {analyzing ? "Procesando…" : "Subir / hacer foto"}
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    disabled={analyzing}
+                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                  >
+                    <Upload className="h-4 w-4" /> {analyzing ? "Procesando…" : "Añadir foto"}
+                    {!analyzing && <ChevronDown className="h-4 w-4 opacity-80" />}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center">
+                  <DropdownMenuItem onSelect={() => cameraFileRef.current?.click()} className="cursor-pointer gap-2 py-2.5">
+                    <Camera className="h-4 w-4" /> Hacer foto
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => fileRef.current?.click()} className="cursor-pointer gap-2 py-2.5">
+                    <Upload className="h-4 w-4" /> Elegir de galería
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           ) : showCapture && method === "voice" && aiTrial && aiTrial.voice <= 0 ? (
             <AiTrialLocked label="registrar por voz" />
