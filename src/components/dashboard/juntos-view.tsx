@@ -1007,12 +1007,15 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
               </p>
             </div>
             <label className="mt-5 flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-muted/30 px-3.5 py-3">
-              <input
-                type="checkbox"
-                checked={settleAddToMovements}
-                onChange={(e) => setSettleAddToMovements(e.target.checked)}
-                className="h-4 w-4 shrink-0 rounded accent-primary"
-              />
+              <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={settleAddToMovements}
+                  onChange={(e) => setSettleAddToMovements(e.target.checked)}
+                  className="peer h-4 w-4 shrink-0 cursor-pointer appearance-none rounded border border-border checked:border-primary checked:bg-primary"
+                />
+                <Check className="pointer-events-none absolute h-3 w-3 text-white opacity-0 peer-checked:opacity-100" />
+              </span>
               <span className="text-xs font-medium text-foreground">
                 Añadir {formatEUR(Math.abs(settleConfirm.net))} a mis movimientos
                 {settleConfirm.net < 0 ? " (gasto)" : " (ingreso)"}

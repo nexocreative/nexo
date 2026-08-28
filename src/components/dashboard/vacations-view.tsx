@@ -980,12 +980,15 @@ function AddExpenseCard({
             {grupo && (
               <div className="rounded-xl border border-border bg-muted/30 p-3">
                 <label className="flex cursor-pointer items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={shareWithGroup}
-                    onChange={(e) => setShareWithGroup(e.target.checked)}
-                    className="h-4 w-4 rounded accent-primary"
-                  />
+                  <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={shareWithGroup}
+                      onChange={(e) => setShareWithGroup(e.target.checked)}
+                      className="peer h-4 w-4 shrink-0 cursor-pointer appearance-none rounded border border-border checked:border-primary checked:bg-primary"
+                    />
+                    <Check className="pointer-events-none absolute h-3 w-3 text-white opacity-0 peer-checked:opacity-100" />
+                  </span>
                   <span className="text-sm font-medium text-foreground">
                     Compartir con el grupo &ldquo;{grupo.name}&rdquo;
                   </span>
