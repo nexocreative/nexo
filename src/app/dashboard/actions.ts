@@ -469,6 +469,18 @@ export async function upsertCategoryLimit(
   return { ok: true };
 }
 
+export async function deleteCategoryLimit(category: string): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const { error } = await supabaseAdmin()
+    .from("category_budgets")
+    .delete()
+    .eq("user_id", userId)
+    .eq("category", category);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dashboard/limites");
+  return { ok: true };
+}
+
 // --- Ahorro mensual por categorías -----------------------------------------
 
 const savingsCategorySchema = z.object({

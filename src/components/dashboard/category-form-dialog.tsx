@@ -30,8 +30,8 @@ export function CategoryFormDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editing: CategoryDef | null;
-  /** Se llama tras guardar con éxito, con la key de la categoría creada/editada. */
-  onSaved?: (key: string) => void;
+  /** Se llama tras guardar con éxito, con la key (y la categoría completa) creada/editada. */
+  onSaved?: (key: string, cat?: CategoryDef) => void;
 }) {
   const router = useRouter();
   const [label, setLabel] = React.useState("");
@@ -55,7 +55,7 @@ export function CategoryFormDialog({
       toast.success("Categoría actualizada");
       onOpenChange(false);
       router.refresh();
-      onSaved?.(editing.key);
+      onSaved?.(editing.key, { key: editing.key, label, icon, custom: true });
     } else {
       const res = await createCategory({ label, icon });
       setSaving(false);
@@ -63,7 +63,7 @@ export function CategoryFormDialog({
       toast.success("Categoría creada");
       onOpenChange(false);
       router.refresh();
-      onSaved?.(res.id ?? "");
+      onSaved?.(res.id ?? "", { key: res.id ?? "", label, icon, custom: true });
     }
   }
 

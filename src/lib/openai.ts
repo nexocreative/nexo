@@ -15,4 +15,4 @@ export function getOpenAI(): OpenAI {
 }
 
 export const VISION_MODEL = "gpt-4o-mini";
-export const WHISPER_MODEL = "whisper-1";
+export const WHISPER_MODEL = "gpt-4o-mini-transcribe";

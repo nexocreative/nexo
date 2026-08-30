@@ -3,9 +3,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Pencil, Plus, AlertTriangle, Ban, Bell, Info } from "lucide-react";
-import { setGlobalBudget, upsertCategoryLimit } from "@/app/dashboard/actions";
+import { Pencil, Plus, Trash2, AlertTriangle, Ban, Bell, Info } from "lucide-react";
+import { setGlobalBudget, upsertCategoryLimit, deleteCategoryLimit } from "@/app/dashboard/actions";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
+import { CategoryFormDialog } from "@/components/dashboard/category-form-dialog";
 import { useCategories } from "@/components/dashboard/categories-provider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -32,7 +33,25 @@ export function LimitsManager({
   categories: Row[];
   unconfigured: Cat[];
 }) {
+  const router = useRouter();
   const [editing, setEditing] = React.useState<Editing>(null);
+  const [showNewCategory, setShowNewCategory] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<Cat | null>(null);
+  const [deletingBusy, setDeletingBusy] = React.useState(false);
+
+  async function handleDelete() {
+    if (!deleting) return;
+    setDeletingBusy(true);
+    const res = await deleteCategoryLimit(deleting.key);
+    setDeletingBusy(false);
+    if (res.ok) {
+      toast.success(`Límite de ${deleting.label} eliminado`);
+      setDeleting(null);
+      router.refresh();
+    } else {
+      toast.error(res.error);
+    }
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -41,14 +60,29 @@ export function LimitsManager({
       <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-foreground">Límites por categoría</h3>
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-base font-bold text-foreground">Límites por categoría</h3>
+              <AlertsInfo />
+            </div>
             <p className="text-sm text-muted-foreground">Define cuánto quieres gastar como máximo en cada una.</p>
           </div>
-          <AlertsInfo />
+          <button
+            onClick={() => setShowNewCategory(true)}
+            aria-label="Nueva categoría"
+            className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-card p-2 text-xs font-semibold text-foreground hover:bg-muted sm:px-3 sm:py-1.5"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Nueva categoría</span>
+          </button>
         </div>
         <ul className="mt-5 grid gap-4 sm:grid-cols-2">
           {categories.map((r) => (
-            <CategoryLimitRow key={r.cat.key} row={r} onEdit={() => setEditing({ kind: "category", cat: r.cat, limit: r.limit })} />
+            <CategoryLimitRow
+              key={r.cat.key}
+              row={r}
+              onEdit={() => setEditing({ kind: "category", cat: r.cat, limit: r.limit })}
+              onDelete={() => setDeleting(r.cat)}
+            />
           ))}
         </ul>
 
@@ -72,6 +106,41 @@ export function LimitsManager({
       </section>
 
       <LimitDialog editing={editing} onClose={() => setEditing(null)} />
+
+      <CategoryFormDialog
+        open={showNewCategory}
+        onOpenChange={setShowNewCategory}
+        editing={null}
+        onSaved={(key, cat) => {
+          if (cat) setEditing({ kind: "category", cat: { key: cat.key, label: cat.label }, limit: 0 });
+        }}
+      />
+
+      {deleting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-xl">
+            <h4 className="text-base font-bold text-foreground">¿Eliminar el límite de &ldquo;{deleting.label}&rdquo;?</h4>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Dejará de tener un límite mensual y pasará a &ldquo;Sin límite todavía&rdquo;. Los gastos ya registrados no se ven afectados.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button
+                onClick={() => setDeleting(null)}
+                className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-foreground hover:bg-muted"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={deletingBusy}
+                className="flex-1 rounded-xl bg-red-500 py-2.5 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-60"
+              >
+                {deletingBusy ? "..." : "Eliminar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -117,7 +186,17 @@ function GlobalCard({
   );
 }
 
-function CategoryLimitRow({ row, isNew = false, onEdit }: { row: Row; isNew?: boolean; onEdit: () => void }) {
+function CategoryLimitRow({
+  row,
+  isNew = false,
+  onEdit,
+  onDelete,
+}: {
+  row: Row;
+  isNew?: boolean;
+  onEdit: () => void;
+  onDelete?: () => void;
+}) {
   const allCategories = useCategories();
   if (isNew) {
     return (
@@ -142,9 +221,24 @@ function CategoryLimitRow({ row, isNew = false, onEdit }: { row: Row; isNew?: bo
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground"><CategoryIcon category={row.cat.key} categories={allCategories} className="h-4 w-4" /></span>
           {row.cat.label}
         </span>
-        <button onClick={onEdit} className="shrink-0 text-muted-foreground hover:text-foreground">
-          <Pencil className="h-3.5 w-3.5" />
-        </button>
+        <span className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={onEdit}
+            aria-label={`Editar límite de ${row.cat.label}`}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          {onDelete && (
+            <button
+              onClick={onDelete}
+              aria-label={`Eliminar límite de ${row.cat.label}`}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </span>
       </div>
       <p className="mt-3 text-sm">
         <span className="font-semibold text-foreground">{formatEUR(row.spent)}</span>
@@ -241,7 +335,11 @@ function AlertsInfo() {
           <Info className="h-4 w-4" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 rounded-2xl">
+      <PopoverContent
+        align="center"
+        collisionPadding={16}
+        className="w-[min(20rem,calc(100vw-2rem))] rounded-2xl"
+      >
         <p className="text-sm font-bold text-foreground">Alertas progresivas</p>
         <p className="text-xs text-muted-foreground">Nexo te avisa según te acercas al límite.</p>
         <ul className="mt-4 space-y-3">

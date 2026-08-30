@@ -119,7 +119,7 @@ export function UserNav({
 
     <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
       <DialogContent className="sm:max-w-sm">
-        <DialogHeader className="items-center space-y-3 text-center sm:items-center sm:text-center">
+        <DialogHeader className="items-center space-y-3 border-b-0 text-center sm:items-center sm:text-center">
           <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
             <DoorOpen className="h-8 w-8" />
           </span>
