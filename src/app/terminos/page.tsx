@@ -35,6 +35,14 @@ export default function TerminosPage() {
         limitaciones y da acceso a funciones adicionales, tal y como se describen en cada momento dentro
         de la propia aplicación.
       </p>
+      <p id="uso-justo-ia">
+        Cuando en la aplicación se indica que el escaneo de tickets, el registro por voz o la importación
+        de extractos bancarios con IA son funciones &ldquo;ilimitadas&rdquo; para Nexo Plus, esto se
+        refiere a un <strong>uso justo</strong>: hasta 150 acciones de IA al mes en total (sumando esas
+        tres funciones), para evitar usos abusivos y controlar el coste del servicio. Este límite no
+        aplica al registro manual de movimientos, que no tiene tope. Podemos ajustar esta cifra en el
+        futuro; si la reducimos de forma relevante, avisaremos con antelación razonable.
+      </p>
       <p>
         Nexo está en desarrollo activo: podemos añadir, modificar o retirar funciones del plan gratuito o
         de Nexo Plus, avisando con antelación razonable cuando el cambio afecte de forma relevante a

@@ -22,9 +22,9 @@ const COMPARISON: { label: string; free: string | boolean; plus: string | boolea
   { label: "Registro manual y presupuestos", free: true, plus: true },
   { label: "Grupos, vacaciones y ahorro", free: "1 activo", plus: "Ilimitados" },
   { label: "Historial de movimientos", free: "3 meses", plus: "Completo" },
-  { label: "Escanear tickets con IA", free: "2 pruebas gratis", plus: true },
-  { label: "Registrar gastos por voz", free: "2 pruebas gratis", plus: true },
-  { label: "Importar extractos bancarios con IA", free: "1 prueba gratis", plus: true },
+  { label: "Escanear tickets con IA", free: "2 pruebas gratis", plus: "Ilimitado*" },
+  { label: "Registrar gastos por voz", free: "2 pruebas gratis", plus: "Ilimitado*" },
+  { label: "Importar extractos bancarios con IA", free: "1 prueba gratis", plus: "Ilimitado*" },
   { label: "Exportar a CSV", free: false, plus: true },
 ];
 
@@ -291,6 +291,13 @@ export function PlusView({
           </div>
         ))}
       </section>
+
+      <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+        *{" "}
+        <a href="/terminos#uso-justo-ia" target="_blank" className="underline hover:text-foreground">
+          Ver términos y condiciones
+        </a>
+      </p>
     </div>
   );
 }

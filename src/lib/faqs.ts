@@ -9,7 +9,7 @@ export const faqs = [
   },
   {
     q: "¿Cómo registra la IA mis gastos?",
-    a: "Con una foto del ticket o por voz: la IA de Nexo extrae el importe, el comercio y la categoría por ti. Siempre puedes revisarlo antes de guardar. Pruébalo gratis y, si te convence, pásate a Nexo Plus para usarlo sin límite.",
+    a: "Con una foto del ticket o por voz: la IA de Nexo extrae el importe, el comercio y la categoría por ti. Siempre puedes revisarlo antes de guardar. Pruébalo gratis y, si te convence, pásate a Nexo Plus para ampliar tu uso mensual.",
   },
   {
     q: "¿Mis datos están seguros?",

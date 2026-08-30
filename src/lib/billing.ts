@@ -15,7 +15,7 @@ export const FREE_LIMITS = {
 export const PLUS_HISTORY_MONTHS = 24;
 
 /** Máximo de usos de IA (ticket + voz + import combinados) al mes, incluso siendo Plus. */
-export const AI_MONTHLY_QUOTA = 60;
+export const AI_MONTHLY_QUOTA = 150;
 
 export type AiKind = "ticket" | "voice" | "import";
 
@@ -93,7 +93,7 @@ export async function requirePlusForAi(
       return {
         ok: false,
         status: 402,
-        error: `Has usado tus pruebas gratuitas para ${AI_KIND_LABELS[kind]}. Hazte Nexo Plus para uso ilimitado.`,
+        error: `Has usado tus pruebas gratuitas para ${AI_KIND_LABELS[kind]}. Hazte Nexo Plus para usarlo hasta ${AI_MONTHLY_QUOTA} veces al mes.`,
         reason: "trial_exhausted",
       };
     }
@@ -111,7 +111,7 @@ export async function requirePlusForAi(
     return {
       ok: false,
       status: 402,
-      error: "Has alcanzado tu límite mensual de IA. Vuelve a intentarlo el próximo mes.",
+      error: `Has alcanzado tu límite de ${AI_MONTHLY_QUOTA} acciones de IA este mes. Vuelve a intentarlo el próximo mes.`,
       reason: "quota_exceeded",
     };
   }
