@@ -1190,7 +1190,7 @@ function GrupoDetail({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-3 lg:pt-0">
       {/* Cabecera */}
       <div className="flex items-center gap-3">
         <button

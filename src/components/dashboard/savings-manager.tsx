@@ -69,11 +69,9 @@ export function SavingsManager({ data }: { data: SavingsData }) {
   const year = now.getFullYear();
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
-      {/* Columna principal (izquierda): resumen + tabla + gráfica */}
-      <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       {/* Resumen */}
-      <section className="rounded-3xl border border-border/60 bg-card p-7 shadow-sm">
+      <section className="order-1 rounded-3xl border border-border/60 bg-card p-7 shadow-sm lg:order-1 lg:col-span-2">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: PALETTE.lila, color: "#fff" }}>
@@ -102,21 +100,8 @@ export function SavingsManager({ data }: { data: SavingsData }) {
         </p>
       </section>
 
-      {/* Tabla mensual por categoría */}
-      <MonthlyTable categories={data.categories} months={data.months} currentMonth={data.currentMonth} />
-
-      {/* Balance mes a mes */}
-      <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
-        <h3 className="text-base font-bold text-foreground">Balance mes a mes</h3>
-        <p className="text-xs text-muted-foreground">Lo que has ahorrado cada mes (últimos 12 meses)</p>
-        <div className="mt-4">
-          <SavingsBars data={data.monthly} />
-        </div>
-      </section>
-      </div>
-
-      {/* Aside derecha: categorías de ahorro */}
-      <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm lg:sticky lg:top-6">
+      {/* Aside: categorías de ahorro (en móvil sube justo tras el resumen; en escritorio iguala la altura de Resumen) */}
+      <section className="order-2 rounded-3xl border border-border/60 bg-card p-6 shadow-sm lg:order-2 lg:col-start-3 lg:row-start-1">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h3 className="text-base font-bold text-foreground">Categorías</h3>
@@ -178,6 +163,23 @@ export function SavingsManager({ data }: { data: SavingsData }) {
         )}
       </section>
 
+      {/* Tabla mensual por categoría */}
+      <MonthlyTable
+        categories={data.categories}
+        months={data.months}
+        currentMonth={data.currentMonth}
+        className="order-3 lg:order-3 lg:col-span-3"
+      />
+
+      {/* Balance mes a mes */}
+      <section className="order-4 rounded-3xl border border-border/60 bg-card p-6 shadow-sm lg:order-4 lg:col-span-3">
+        <h3 className="text-base font-bold text-foreground">Balance mes a mes</h3>
+        <p className="text-xs text-muted-foreground">Lo que has ahorrado cada mes (últimos 12 meses)</p>
+        <div className="mt-4">
+          <SavingsBars data={data.monthly} />
+        </div>
+      </section>
+
       <CategoryDialog editing={catEditing} onClose={() => setCatEditing(null)} />
       <ContributeDialog
         target={contributeFor}
@@ -192,10 +194,12 @@ function MonthlyTable({
   categories,
   months,
   currentMonth,
+  className,
 }: {
   categories: CategoryView[];
   months: { value: string; label: string }[];
   currentMonth: string;
+  className?: string;
 }) {
   const [month, setMonth] = React.useState(currentMonth);
   const rows = categories.map((c) => ({
@@ -208,7 +212,7 @@ function MonthlyTable({
   const totalAmount = rows.reduce((a, r) => a + r.amount, 0);
 
   return (
-    <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
+    <section className={cn("rounded-3xl border border-border/60 bg-card p-6 shadow-sm", className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-base font-bold text-foreground">Resumen mensual</h3>
