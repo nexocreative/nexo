@@ -52,8 +52,7 @@ import {
 import { formatEUR, monthKey, monthShort } from "@/lib/format";
 import { DatePicker } from "@/components/ui/date-picker";
 import { MonthYearPicker } from "@/components/dashboard/month-year-picker";
-import { GroupBalanceBars } from "@/components/charts/group-balance-bars";
-import { Sparkline } from "@/components/charts/sparkline";
+import { IncomeExpenseBars } from "@/components/charts/income-expense-bars";
 import { upgradeToast } from "@/lib/upgrade-toast";
 import { PALETTE } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -559,18 +558,8 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     return { month: monthShort(date), ingresos, gastos, ahorro: ingresos - gastos };
   });
 
-  // Saldo acumulado al final de cada uno de esos meses (para el sparkline de
-  // la card del fondo): se parte del saldo actual real y se "deshace" el
-  // ahorro de cada mes hacia atrás, así el último punto coincide siempre con
-  // saldoFondo exactamente.
-  const saldoHistory: { value: number }[] = [];
-  {
-    let bal = saldoFondo;
-    for (let i = fondoChartData.length - 1; i >= 0; i--) {
-      saldoHistory[i] = { value: bal };
-      bal -= fondoChartData[i].ahorro;
-    }
-  }
+  // Ahorro (ingresos - gastos) del mes en curso, para el aviso bajo la gráfica.
+  const ahorroMesActual = fondoChartData[fondoChartData.length - 1]?.ahorro ?? 0;
 
   // Opciones del selector de mes (últimos 12, recientes primero).
   const fondoMonthOptions = Array.from({ length: 12 }, (_, i) => {
@@ -694,14 +683,13 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
                 </span>
                 <p className="text-sm font-bold text-foreground">Fondo común</p>
               </div>
-              <p className="mt-4 text-3xl font-extrabold tracking-tight text-foreground">{formatEUR(saldoFondo)}</p>
+              <p className="mt-4 text-3xl font-extrabold tracking-tight" style={{ color: balanceColor(saldoFondo) }}>
+                {formatEUR(saldoFondo)}
+              </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Saldo actual entre {acceptedAll.length} {acceptedAll.length === 1 ? "miembro" : "miembros"}
               </p>
-              <div className="-mx-1 mt-2">
-                <Sparkline data={saldoHistory} color={balanceFillColor(saldoHistory[saldoHistory.length - 1].value - saldoHistory[0].value)} />
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-2">
                 <div className="rounded-2xl bg-muted/70 px-4 py-3">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Ingresos</p>
                   <p className="mt-1 text-base font-bold" style={{ color: PALETTE.lilaInk }}>{formatEUR(totalAportado)}</p>
@@ -723,15 +711,32 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
           {/* Columna central (2/4, ancha): gráfica + histórico del mes */}
           <div className="space-y-6 lg:col-span-2">
             <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
-              <div>
-                <h2 className="text-base font-bold text-foreground">Ahorro mensual del fondo</h2>
-                <p className="text-xs text-muted-foreground">
-                  Últimos 6 meses · pasa el cursor por una barra para ver ingresos y gastos
-                </p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">Ingresos y gastos del fondo</h2>
+                  <p className="text-xs text-muted-foreground">Últimos 6 meses</p>
+                </div>
+                <div className="flex items-center gap-4 text-xs font-semibold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PALETTE.lila }} />
+                    Ingresos
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PALETTE.mint }} />
+                    Gastos
+                  </span>
+                </div>
               </div>
               <div className="mt-4">
-                <GroupBalanceBars data={fondoChartData} />
+                <IncomeExpenseBars
+                  data={fondoChartData.map((d) => ({ month: d.month, income: d.ingresos, expense: d.gastos }))}
+                />
               </div>
+              <p className="mt-3 text-sm font-semibold" style={{ color: balanceColor(ahorroMesActual) }}>
+                {ahorroMesActual >= 0 ? "Has ahorrado " : "Has gastado "}
+                {formatEUR(Math.abs(ahorroMesActual))}
+                {ahorroMesActual >= 0 ? " este mes" : " de más este mes"}
+              </p>
             </section>
 
             <section className="min-w-0 rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
