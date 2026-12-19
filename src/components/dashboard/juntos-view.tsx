@@ -29,7 +29,10 @@ import {
   Info,
   Wallet,
   ChevronDown,
+  Banknote,
+  PiggyBank,
 } from "lucide-react";
+import { subMonths, startOfMonth } from "date-fns";
 import {
   createGrupo,
   deleteGrupo,
@@ -41,11 +44,15 @@ import {
   addGrupoGasto,
   updateGrupoGasto,
   deleteGrupoGasto,
+  addGrupoAportacion,
+  deleteGrupoAportacion,
   settleWithMember,
   createTransaction,
 } from "@/app/dashboard/actions";
-import { formatEUR } from "@/lib/format";
+import { formatEUR, monthKey, monthShort } from "@/lib/format";
 import { DatePicker } from "@/components/ui/date-picker";
+import { MonthYearPicker } from "@/components/dashboard/month-year-picker";
+import { GroupBalanceBars } from "@/components/charts/group-balance-bars";
 import { upgradeToast } from "@/lib/upgrade-toast";
 import { PALETTE } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -159,6 +166,15 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
   const [settling, setSettling] = React.useState<string | null>(null);
   const [settleConfirm, setSettleConfirm] = React.useState<{ userId: string; net: number; name: string | null } | null>(null);
   const [settleAddToMovements, setSettleAddToMovements] = React.useState(false);
+
+  // Aportaciones al fondo común ("ingresos" del fondo)
+  const [showAddAportacion, setShowAddAportacion] = React.useState(false);
+  const [aportacionAmount, setAportacionAmount] = React.useState("");
+  const [aportacionDesc, setAportacionDesc] = React.useState("");
+  const [aportacionDate, setAportacionDate] = React.useState(new Date().toISOString().slice(0, 10));
+  const [addingAportacion, setAddingAportacion] = React.useState(false);
+  const [deleteAportacionId, setDeleteAportacionId] = React.useState<string | null>(null);
+  const [selectedFondoMonth, setSelectedFondoMonth] = React.useState(() => monthKey(new Date()));
 
   // Form state para añadir gasto
   const acceptedMembers = grupo.members.filter((m) => m.status === "accepted");
@@ -412,6 +428,54 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     }
   }
 
+  function resetAportacionForm() {
+    setAportacionAmount("");
+    setAportacionDesc("");
+    setAportacionDate(new Date().toISOString().slice(0, 10));
+  }
+
+  async function handleSaveAportacion() {
+    if (!(Number(aportacionAmount) > 0)) { toast.error("Indica un importe válido"); return; }
+    setAddingAportacion(true);
+    try {
+      const res = await addGrupoAportacion({
+        grupoId: grupo.id,
+        amount: Number(aportacionAmount),
+        description: aportacionDesc.trim() || undefined,
+        occurredAt: aportacionDate,
+      });
+      if (res.ok) {
+        toast.success("Aportación añadida");
+        setShowAddAportacion(false);
+        resetAportacionForm();
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    } catch {
+      toast.error("Error de conexión al guardar la aportación");
+    } finally {
+      setAddingAportacion(false);
+    }
+  }
+
+  async function handleDeleteAportacion() {
+    if (!deleteAportacionId) return;
+    try {
+      const res = await deleteGrupoAportacion(deleteAportacionId);
+      if (res.ok) {
+        toast.success("Aportación eliminada");
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    } catch {
+      toast.error("Error de conexión al eliminar");
+    } finally {
+      setDeleteAportacionId(null);
+    }
+  }
+
   async function handleSettle(otherUserId: string, net: number, addToMovements: boolean) {
     setSettling(otherUserId);
     try {
@@ -474,41 +538,296 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
       ? Math.min((grupo.fondoComunGastado / grupo.fondo_comun_total) * 100, 100)
       : null;
 
+  // Dashboard del fondo común: muestra el fondo como una cuenta propia, con
+  // las aportaciones como "ingresos" y los gastos "del bote" (que ya salen
+  // de él) como "gastos". Los gastos repartidos quedan fuera: esos no tocan
+  // el fondo, van aparte en "Resumen visual" y "Balances".
+  const boteGastos = grupo.gastos.filter((g) => g.tipo === "bote");
+  const totalAportado = grupo.aportaciones.reduce((a, ap) => a + ap.amount, 0);
+  const saldoFondo = totalAportado - grupo.fondoComunGastado;
+  const showFondoDashboard = grupo.fondo_comun || grupo.fondoComunGastado > 0 || grupo.aportaciones.length > 0;
+
+  // Últimos 6 meses para la gráfica de balance del fondo.
+  const chartMonthKeys = Array.from({ length: 6 }, (_, i) => {
+    const d = subMonths(startOfMonth(new Date()), 5 - i);
+    return { key: monthKey(d), date: d };
+  });
+  const fondoChartData = chartMonthKeys.map(({ key, date }) => {
+    const ingresos = grupo.aportaciones.filter((a) => a.occurred_at.slice(0, 7) === key).reduce((a, ap) => a + ap.amount, 0);
+    const gastos = boteGastos.filter((g) => g.occurred_at.slice(0, 7) === key).reduce((a, g) => a + g.amount, 0);
+    return { month: monthShort(date), ingresos, gastos, ahorro: ingresos - gastos };
+  });
+
+  // Opciones del selector de mes (últimos 12, recientes primero).
+  const fondoMonthOptions = Array.from({ length: 12 }, (_, i) => {
+    const d = subMonths(startOfMonth(new Date()), i);
+    return { value: monthKey(d), label: `${monthShort(d)} ${d.getFullYear()}` };
+  });
+
+  type FondoMovimiento = {
+    id: string;
+    type: "aportacion" | "gasto";
+    amount: number;
+    description: string;
+    date: string;
+    who: string;
+    ownerId: string;
+  };
+  const fondoMovimientos: FondoMovimiento[] = [
+    ...grupo.aportaciones
+      .filter((a) => a.occurred_at.slice(0, 7) === selectedFondoMonth)
+      .map((a) => ({
+        id: a.id,
+        type: "aportacion" as const,
+        amount: a.amount,
+        description: a.description ?? "Aportación",
+        date: a.occurred_at,
+        who: a.user_id === currentUserId ? "Yo" : (a.display_name ?? a.email ?? "Alguien"),
+        ownerId: a.user_id,
+      })),
+    ...boteGastos
+      .filter((g) => g.occurred_at.slice(0, 7) === selectedFondoMonth)
+      .map((g) => ({
+        id: g.id,
+        type: "gasto" as const,
+        amount: g.amount,
+        description: g.description,
+        date: g.occurred_at,
+        who: g.paid_by === currentUserId ? "Yo" : (g.paid_by_name ?? "Alguien"),
+        ownerId: g.paid_by,
+      })),
+  ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
   return (
     <div className="space-y-6">
-      {/* Fondo común */}
-      {(grupo.fondo_comun || grupo.fondoComunGastado > 0) && (
-        <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary">
-              <Wallet className="h-[18px] w-[18px]" />
-            </span>
-            <p className="text-sm font-bold text-foreground">Fondo común</p>
-          </div>
+      {/* Fondo común: saldo, ahorro, balance mensual e histórico */}
+      {showFondoDashboard && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Columna principal (2/3): gráfica + histórico del mes */}
+          <div className="space-y-6 lg:col-span-2">
+            <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">Balance del fondo</h2>
+                  <p className="text-xs text-muted-foreground">Ingresos, gastos y ahorro de los últimos 6 meses</p>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PALETTE.lila }} />
+                    Ingresos
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PALETTE.mint }} />
+                    Gastos
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PALETTE.peach }} />
+                    Ahorro
+                  </span>
+                </div>
+              </div>
+              <div className="mt-4">
+                <GroupBalanceBars data={fondoChartData} />
+              </div>
+            </section>
 
-          <div className="mt-4 flex items-baseline gap-2">
-            <p className="text-3xl font-extrabold tracking-tight text-foreground">
-              {formatEUR(grupo.fondoComunGastado)}
-            </p>
-            <p className="text-sm font-medium text-muted-foreground">
-              gastado{grupo.fondo_comun_total ? ` de ${formatEUR(grupo.fondo_comun_total)}` : ""}
-            </p>
-          </div>
-
-          {fondoComunPct !== null && (
-            <>
-              <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${fondoComunPct}%` }}
+            <section className="min-w-0 rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-base font-bold text-foreground">Movimientos del fondo</h2>
+                <MonthYearPicker
+                  value={selectedFondoMonth}
+                  onValueChange={setSelectedFondoMonth}
+                  options={fondoMonthOptions}
+                  className="w-full justify-between sm:w-auto sm:justify-start"
                 />
               </div>
-              <p className="mt-1.5 text-xs font-semibold text-muted-foreground">
-                {Math.round(fondoComunPct)}% del fondo gastado
+
+              {fondoMovimientos.length === 0 ? (
+                <p className="mt-5 text-sm text-muted-foreground">Sin movimientos este mes.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-border/60">
+                  {fondoMovimientos.map((mv) => (
+                    <li key={`${mv.type}-${mv.id}`} className="flex min-w-0 items-center gap-3 py-3">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+                        style={
+                          mv.type === "aportacion"
+                            ? { backgroundColor: PALETTE.lilaSoft, color: PALETTE.lilaInk }
+                            : { backgroundColor: PALETTE.peachSoft, color: PALETTE.peachInk }
+                        }
+                      >
+                        {mv.type === "aportacion" ? <Banknote className="h-[18px] w-[18px]" /> : <CreditCard className="h-[18px] w-[18px]" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">{mv.description}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {fmtDay(mv.date)} · {mv.who}
+                        </p>
+                      </div>
+                      <span
+                        className="shrink-0 text-sm font-bold"
+                        style={{ color: mv.type === "aportacion" ? PALETTE.lilaInk : PALETTE.peachInk }}
+                      >
+                        {mv.type === "aportacion" ? "+" : "−"}{formatEUR(mv.amount)}
+                      </span>
+                      {mv.type === "aportacion" && mv.ownerId === currentUserId && (
+                        <button
+                          onClick={() => setDeleteAportacionId(mv.id)}
+                          className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          aria-label="Eliminar aportación"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          {/* Columna lateral (1/3): saldo del fondo y ahorro */}
+          <div className="space-y-6 lg:col-span-1">
+            <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary">
+                  <Wallet className="h-[18px] w-[18px]" />
+                </span>
+                <p className="text-sm font-bold text-foreground">Fondo común</p>
+              </div>
+              <p className="mt-4 text-3xl font-extrabold tracking-tight text-foreground">{formatEUR(saldoFondo)}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Saldo actual entre {acceptedAll.length} {acceptedAll.length === 1 ? "miembro" : "miembros"}
               </p>
-            </>
-          )}
-        </section>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="rounded-2xl bg-muted/70 px-4 py-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Ingresos</p>
+                  <p className="mt-1 text-base font-bold" style={{ color: PALETTE.lilaInk }}>{formatEUR(totalAportado)}</p>
+                </div>
+                <div className="rounded-2xl bg-muted/70 px-4 py-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Gastos</p>
+                  <p className="mt-1 text-base font-bold text-foreground">{formatEUR(grupo.fondoComunGastado)}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => { resetAportacionForm(); setShowAddAportacion(true); }}
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
+              >
+                <Plus className="h-4 w-4" /> Añadir aportación
+              </button>
+            </section>
+
+            <section
+              className="rounded-3xl border border-border/60 p-6 shadow-sm"
+              style={{ background: `linear-gradient(135deg, ${PALETTE.lilaSoft}, hsl(var(--card)))` }}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-foreground">Ahorro del fondo</h3>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: PALETTE.lila, color: "#fff" }}>
+                  <PiggyBank className="h-[18px] w-[18px]" />
+                </span>
+              </div>
+              {grupo.fondo_comun_total ? (
+                <>
+                  <p className="mt-3 text-2xl font-extrabold tracking-tight text-foreground">
+                    {formatEUR(Math.max(grupo.fondo_comun_total - grupo.fondoComunGastado, 0))}
+                    <span className="text-sm font-semibold text-muted-foreground"> / {formatEUR(grupo.fondo_comun_total)}</span>
+                  </p>
+                  <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-card/70">
+                    <div className="h-full rounded-full" style={{ width: `${fondoComunPct ?? 0}%`, backgroundColor: PALETTE.lila }} />
+                  </div>
+                  <p className="mt-2 text-xs font-semibold" style={{ color: PALETTE.lilaInk }}>
+                    {Math.round(fondoComunPct ?? 0)}% del fondo gastado
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-3 text-2xl font-extrabold tracking-tight text-foreground">{formatEUR(grupo.fondoComunGastado)}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Gastado del fondo. Define un importe total para ver el % restante.</p>
+                </>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+
+      {/* Modal añadir aportación */}
+      <Dialog
+        open={showAddAportacion}
+        onOpenChange={(open) => { setShowAddAportacion(open); if (!open) resetAportacionForm(); }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Añadir aportación</DialogTitle>
+            <DialogDescription className="sr-only">Registra una aportación propia al fondo común</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <input
+              autoFocus
+              placeholder="Descripción (opcional)"
+              value={aportacionDesc}
+              onChange={(e) => setAportacionDesc(e.target.value)}
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/50"
+            />
+            <div className="flex gap-2">
+              <input
+                type="number"
+                placeholder="Importe (€)"
+                min="0.01"
+                step="0.01"
+                value={aportacionAmount}
+                onChange={(e) => setAportacionAmount(e.target.value)}
+                className="w-1/2 rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/50"
+              />
+              <DatePicker
+                value={aportacionDate}
+                onChange={setAportacionDate}
+                showIcon={false}
+                formatStr="d MMM"
+                className="w-1/2 px-3 py-2"
+              />
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                onClick={() => { setShowAddAportacion(false); resetAportacionForm(); }}
+                className="flex-1 rounded-xl border border-border py-2 text-sm font-semibold text-foreground hover:bg-muted"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleSaveAportacion}
+                disabled={addingAportacion || !(Number(aportacionAmount) > 0)}
+                className="flex-1 rounded-xl bg-primary py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {addingAportacion ? "Guardando..." : "Guardar"}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal confirmar borrar aportación */}
+      {deleteAportacionId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-xl">
+            <h4 className="text-base font-bold text-foreground">¿Eliminar aportación?</h4>
+            <p className="mt-1.5 text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+            <div className="mt-5 flex gap-3">
+              <button
+                onClick={() => setDeleteAportacionId(null)}
+                className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold text-foreground hover:bg-muted"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleDeleteAportacion}
+                className="flex-1 rounded-xl bg-red-500 py-2.5 text-sm font-semibold text-white hover:bg-red-600"
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Resumen visual */}

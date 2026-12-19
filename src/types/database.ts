@@ -191,6 +191,20 @@ export interface GrupoSettlement {
   created_at: string;
 }
 
+// Aportación de dinero al fondo común de un grupo (el "ingreso" del fondo).
+export interface GrupoAportacion {
+  id: string;
+  grupo_id: string;
+  user_id: string;
+  description: string | null;
+  amount: number;
+  occurred_at: string;
+  created_at: string;
+  // campos enriquecidos en queries
+  display_name: string | null;
+  email: string | null;
+}
+
 // Grupo con todo el detalle necesario para la UI
 export interface GrupoConDetalle {
   id: string;
@@ -202,6 +216,8 @@ export interface GrupoConDetalle {
   fondoComunGastado: number;
   members: GrupoMiembro[];
   gastos: (GrupoGasto & { partes: GrupoGastoParte[]; paid_by_name: string | null })[];
+  /** Aportaciones al fondo común, más recientes primero. */
+  aportaciones: GrupoAportacion[];
   balances: GrupoBalance[];
   /** Nombre del viaje de Vacaciones vinculado a este grupo, si lo hay. */
   linkedVacationName: string | null;

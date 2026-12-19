@@ -16,6 +16,7 @@ import type {
   GrupoMiembro,
   GrupoBalance,
   GrupoInvite,
+  GrupoAportacion,
   AppNotification,
   CustomCategory,
 } from "@/types/database";
@@ -958,7 +959,7 @@ export async function getGrupos(userId: string): Promise<GruposData> {
   }
 
   // Datos de los grupos
-  const [{ data: gruposRaw }, { data: miembrosRaw }, { data: gastosRaw }, { data: settlementsRaw }, { data: vacationLinksRaw }] =
+  const [{ data: gruposRaw }, { data: miembrosRaw }, { data: gastosRaw }, { data: settlementsRaw }, { data: vacationLinksRaw }, { data: aportacionesRaw }] =
     await Promise.all([
       supabase.from("grupos").select("*").in("id", gruposAceptadosIds),
       supabase
@@ -979,6 +980,11 @@ export async function getGrupos(userId: string): Promise<GruposData> {
         .select("grupo_id, name")
         .eq("user_id", userId)
         .in("grupo_id", gruposAceptadosIds),
+      supabase
+        .from("grupo_aportaciones")
+        .select("*")
+        .in("grupo_id", gruposAceptadosIds)
+        .order("occurred_at", { ascending: false }),
     ]);
 
   // Nombre del viaje vinculado a cada grupo (si lo hay), para mostrar un
@@ -1008,6 +1014,16 @@ export async function getGrupos(userId: string): Promise<GruposData> {
     occurred_at: string;
     created_at: string;
     tipo: GrupoGasto["tipo"];
+  }[];
+
+  const aportaciones = (aportacionesRaw ?? []) as {
+    id: string;
+    grupo_id: string;
+    user_id: string;
+    description: string | null;
+    amount: number;
+    occurred_at: string;
+    created_at: string;
   }[];
 
   let partes: {
@@ -1045,6 +1061,7 @@ export async function getGrupos(userId: string): Promise<GruposData> {
       ...miembros.map((m) => m.user_id),
       ...gastos.map((g) => g.paid_by),
       ...partes.map((p) => p.user_id),
+      ...aportaciones.map((a) => a.user_id),
     ]),
   );
 
@@ -1132,6 +1149,15 @@ export async function getGrupos(userId: string): Promise<GruposData> {
         .filter((gasto) => gasto.tipo === "bote")
         .reduce((a, gasto) => a + gasto.amount, 0);
 
+      const grupoAportaciones: GrupoAportacion[] = aportaciones
+        .filter((a) => a.grupo_id === g.id)
+        .map((a) => ({
+          ...a,
+          amount: Number(a.amount),
+          display_name: userMap.get(a.user_id)?.name ?? null,
+          email: userMap.get(a.user_id)?.email ?? null,
+        }));
+
       return {
         id: g.id,
         name: g.name,
@@ -1141,6 +1167,7 @@ export async function getGrupos(userId: string): Promise<GruposData> {
         fondoComunGastado,
         members: grupoMiembros,
         gastos: grupoGastos,
+        aportaciones: grupoAportaciones,
         balances,
         linkedVacationName: vacationNameByGrupo.get(g.id) ?? null,
       };

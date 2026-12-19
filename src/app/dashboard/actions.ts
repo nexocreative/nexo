@@ -1293,6 +1293,54 @@ export async function deleteGrupoGasto(gastoId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+const grupoAportacionSchema = z.object({
+  grupoId: z.string().uuid(),
+  amount: z.coerce.number().positive("El importe debe ser mayor que 0"),
+  description: z.string().trim().max(120).optional(),
+  occurredAt: z.string().optional(),
+});
+
+/** Registra una aportación propia al fondo común de un grupo. */
+export async function addGrupoAportacion(input: unknown): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const parsed = grupoAportacionSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  const d = parsed.data;
+
+  const { data: self } = await supabaseAdmin()
+    .from("grupo_miembros")
+    .select("id")
+    .eq("grupo_id", d.grupoId)
+    .eq("user_id", userId)
+    .eq("status", "accepted")
+    .maybeSingle();
+  if (!self) return { ok: false, error: "No eres miembro de este grupo" };
+
+  const { error } = await supabaseAdmin().from("grupo_aportaciones").insert({
+    grupo_id: d.grupoId,
+    user_id: userId,
+    description: d.description || null,
+    amount: d.amount,
+    occurred_at: d.occurredAt || new Date().toISOString().slice(0, 10),
+  });
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/dashboard/juntos");
+  return { ok: true };
+}
+
+export async function deleteGrupoAportacion(aportacionId: string): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const { error } = await supabaseAdmin()
+    .from("grupo_aportaciones")
+    .delete()
+    .eq("id", aportacionId)
+    .eq("user_id", userId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dashboard/juntos");
+  return { ok: true };
+}
+
 /**
  * Salda un balance ya simplificado por debt-simplify (ver lib/data/queries.ts).
  * Ese balance puede no corresponder a ninguna deuda directa real entre estas
