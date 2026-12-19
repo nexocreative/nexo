@@ -681,10 +681,46 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
 
   return (
     <div className="space-y-6">
-      {/* Fondo común: saldo, ahorro, balance mensual e histórico */}
+      {/* Fondo común: saldo, gráfica y ahorro en 3 columnas (saldo | gráfica | ahorro),
+          con movimientos e miembros apilados bajo cada una */}
       {showFondoDashboard && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Columna principal (2/3): gráfica + histórico del mes */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+          {/* Columna izquierda (1/4): saldo del fondo */}
+          <div className="lg:col-span-1">
+            <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary">
+                  <Wallet className="h-[18px] w-[18px]" />
+                </span>
+                <p className="text-sm font-bold text-foreground">Fondo común</p>
+              </div>
+              <p className="mt-4 text-3xl font-extrabold tracking-tight text-foreground">{formatEUR(saldoFondo)}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Saldo actual entre {acceptedAll.length} {acceptedAll.length === 1 ? "miembro" : "miembros"}
+              </p>
+              <div className="-mx-1 mt-2">
+                <Sparkline data={saldoHistory} color={balanceFillColor(saldoHistory[saldoHistory.length - 1].value - saldoHistory[0].value)} />
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="rounded-2xl bg-muted/70 px-4 py-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Ingresos</p>
+                  <p className="mt-1 text-base font-bold" style={{ color: PALETTE.lilaInk }}>{formatEUR(totalAportado)}</p>
+                </div>
+                <div className="rounded-2xl bg-muted/70 px-4 py-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Gastos</p>
+                  <p className="mt-1 text-base font-bold text-foreground">{formatEUR(grupo.fondoComunGastado)}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => { resetAportacionForm(); setShowAddAportacion(true); }}
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
+              >
+                <Plus className="h-4 w-4" /> Añadir aportación
+              </button>
+            </section>
+          </div>
+
+          {/* Columna central (2/4, ancha): gráfica + histórico del mes */}
           <div className="space-y-6 lg:col-span-2">
             <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
               <div>
@@ -753,40 +789,8 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
             </section>
           </div>
 
-          {/* Columna lateral (1/3): saldo del fondo y ahorro */}
+          {/* Columna derecha (1/4): ahorro y miembros */}
           <div className="space-y-6 lg:col-span-1">
-            <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary">
-                  <Wallet className="h-[18px] w-[18px]" />
-                </span>
-                <p className="text-sm font-bold text-foreground">Fondo común</p>
-              </div>
-              <p className="mt-4 text-3xl font-extrabold tracking-tight text-foreground">{formatEUR(saldoFondo)}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Saldo actual entre {acceptedAll.length} {acceptedAll.length === 1 ? "miembro" : "miembros"}
-              </p>
-              <div className="-mx-1 mt-2">
-                <Sparkline data={saldoHistory} color={balanceFillColor(saldoHistory[saldoHistory.length - 1].value - saldoHistory[0].value)} />
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <div className="rounded-2xl bg-muted/70 px-4 py-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Ingresos</p>
-                  <p className="mt-1 text-base font-bold" style={{ color: PALETTE.lilaInk }}>{formatEUR(totalAportado)}</p>
-                </div>
-                <div className="rounded-2xl bg-muted/70 px-4 py-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Gastos</p>
-                  <p className="mt-1 text-base font-bold text-foreground">{formatEUR(grupo.fondoComunGastado)}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => { resetAportacionForm(); setShowAddAportacion(true); }}
-                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
-              >
-                <Plus className="h-4 w-4" /> Añadir aportación
-              </button>
-            </section>
-
             <section
               className="rounded-3xl border border-border/60 p-6 shadow-sm"
               style={{ background: `linear-gradient(135deg, ${PALETTE.lilaSoft}, hsl(var(--card)))` }}
