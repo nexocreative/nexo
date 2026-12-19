@@ -612,6 +612,73 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
       })),
   ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
+  // Card de miembros: se define aparte porque, cuando hay dashboard de fondo
+  // común, se coloca como 3ª card de su columna lateral (en vez de como
+  // sección propia a lo ancho), igual que la referencia visual pedida.
+  const miembrosCard = (
+    <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Miembros
+        </h2>
+        <button
+          onClick={() => setShowInvite((v) => !v)}
+          className="flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80"
+        >
+          <UserPlus className="h-4 w-4" />
+          Invitar persona
+        </button>
+      </div>
+
+      {showInvite && (
+        <div className="mb-4 flex gap-2">
+          <input
+            autoFocus
+            type="email"
+            placeholder="Email de Nexo"
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") handleInvite(); }}
+            className="min-w-0 flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/50"
+          />
+          <button
+            onClick={handleInvite}
+            disabled={inviting || !inviteEmail.trim()}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white disabled:opacity-60"
+          >
+            <Check className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => { setShowInvite(false); setInviteEmail(""); }}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-muted"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <ul className="space-y-3">
+        {grupo.members.map((m) => (
+          <li key={m.id} className="flex items-center gap-3">
+            <Avatar name={m.display_name} email={m.email} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-foreground">
+                {m.user_id === currentUserId
+                  ? "Yo"
+                  : (m.display_name ?? m.email ?? "Usuario")}
+              </p>
+              {m.status !== "accepted" && (
+                <p className="text-xs text-muted-foreground">
+                  {m.status === "pending" ? "Pendiente" : "Rechazado"}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
   return (
     <div className="space-y-6">
       {/* Fondo común: saldo, ahorro, balance mensual e histórico */}
@@ -620,25 +687,11 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
           {/* Columna principal (2/3): gráfica + histórico del mes */}
           <div className="space-y-6 lg:col-span-2">
             <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="text-base font-bold text-foreground">Balance del fondo</h2>
-                  <p className="text-xs text-muted-foreground">Ingresos, gastos y ahorro de los últimos 6 meses</p>
-                </div>
-                <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PALETTE.lila }} />
-                    Ingresos
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PALETTE.mint }} />
-                    Gastos
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PALETTE.peach }} />
-                    Ahorro
-                  </span>
-                </div>
+              <div>
+                <h2 className="text-base font-bold text-foreground">Ahorro mensual del fondo</h2>
+                <p className="text-xs text-muted-foreground">
+                  Últimos 6 meses · pasa el cursor por una barra para ver ingresos y gastos
+                </p>
               </div>
               <div className="mt-4">
                 <GroupBalanceBars data={fondoChartData} />
@@ -772,6 +825,8 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
                 </>
               )}
             </section>
+
+            {miembrosCard}
           </div>
         </div>
       )}
@@ -1295,68 +1350,8 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
         )}
       </section>
 
-      {/* Miembros */}
-      <section className="rounded-3xl border border-border/60 bg-card p-6 shadow-sm">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Miembros
-          </h2>
-          <button
-            onClick={() => setShowInvite((v) => !v)}
-            className="flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80"
-          >
-            <UserPlus className="h-4 w-4" />
-            Invitar persona
-          </button>
-        </div>
-
-        {showInvite && (
-          <div className="mb-4 flex gap-2">
-            <input
-              autoFocus
-              type="email"
-              placeholder="Email de Nexo"
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleInvite(); }}
-              className="min-w-0 flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary/50"
-            />
-            <button
-              onClick={handleInvite}
-              disabled={inviting || !inviteEmail.trim()}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white disabled:opacity-60"
-            >
-              <Check className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => { setShowInvite(false); setInviteEmail(""); }}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-muted"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
-        <ul className="space-y-3">
-          {grupo.members.map((m) => (
-            <li key={m.id} className="flex items-center gap-3">
-              <Avatar name={m.display_name} email={m.email} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {m.user_id === currentUserId
-                    ? "Yo"
-                    : (m.display_name ?? m.email ?? "Usuario")}
-                </p>
-                {m.status !== "accepted" && (
-                  <p className="text-xs text-muted-foreground">
-                    {m.status === "pending" ? "Pendiente" : "Rechazado"}
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {/* Miembros (si hay dashboard de fondo, va como 3ª card de la columna lateral) */}
+      {!showFondoDashboard && miembrosCard}
 
       {/* Modal confirmar saldar */}
       {settleConfirm && (
