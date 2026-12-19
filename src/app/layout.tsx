@@ -4,6 +4,7 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { Providers } from "@/components/providers";
 import { Toaster } from "@/components/ui/sonner";
+import { PwaRegister } from "@/components/pwa-register";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -15,6 +16,14 @@ export const metadata: Metadata = {
   description:
     "Nexo: registra gastos por foto, voz o manualmente, controla límites y alcanza tus objetivos de ahorro.",
   manifest: "/manifest.webmanifest",
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Nexo",
+  },
 };
 
 export const viewport: Viewport = {
@@ -36,6 +45,7 @@ export default function RootLayout({
           {children}
           <Toaster richColors position="top-center" />
         </Providers>
+        <PwaRegister />
       </body>
     </html>
   );
