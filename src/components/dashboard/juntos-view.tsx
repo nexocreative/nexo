@@ -53,6 +53,7 @@ import { formatEUR, monthKey, monthShort } from "@/lib/format";
 import { DatePicker } from "@/components/ui/date-picker";
 import { MonthYearPicker } from "@/components/dashboard/month-year-picker";
 import { GroupBalanceBars } from "@/components/charts/group-balance-bars";
+import { Sparkline } from "@/components/charts/sparkline";
 import { upgradeToast } from "@/lib/upgrade-toast";
 import { PALETTE } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -558,6 +559,19 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     return { month: monthShort(date), ingresos, gastos, ahorro: ingresos - gastos };
   });
 
+  // Saldo acumulado al final de cada uno de esos meses (para el sparkline de
+  // la card del fondo): se parte del saldo actual real y se "deshace" el
+  // ahorro de cada mes hacia atrás, así el último punto coincide siempre con
+  // saldoFondo exactamente.
+  const saldoHistory: { value: number }[] = [];
+  {
+    let bal = saldoFondo;
+    for (let i = fondoChartData.length - 1; i >= 0; i--) {
+      saldoHistory[i] = { value: bal };
+      bal -= fondoChartData[i].ahorro;
+    }
+  }
+
   // Opciones del selector de mes (últimos 12, recientes primero).
   const fondoMonthOptions = Array.from({ length: 12 }, (_, i) => {
     const d = subMonths(startOfMonth(new Date()), i);
@@ -699,7 +713,10 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Saldo actual entre {acceptedAll.length} {acceptedAll.length === 1 ? "miembro" : "miembros"}
               </p>
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="-mx-1 mt-2">
+                <Sparkline data={saldoHistory} color={balanceFillColor(saldoHistory[saldoHistory.length - 1].value - saldoHistory[0].value)} />
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
                 <div className="rounded-2xl bg-muted/70 px-4 py-3">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Ingresos</p>
                   <p className="mt-1 text-base font-bold" style={{ color: PALETTE.lilaInk }}>{formatEUR(totalAportado)}</p>
@@ -729,14 +746,22 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
               </div>
               {grupo.fondo_comun_total ? (
                 <>
-                  <p className="mt-3 text-2xl font-extrabold tracking-tight text-foreground">
-                    {formatEUR(Math.max(grupo.fondo_comun_total - grupo.fondoComunGastado, 0))}
-                    <span className="text-sm font-semibold text-muted-foreground"> / {formatEUR(grupo.fondo_comun_total)}</span>
-                  </p>
+                  <div className="mt-3 flex items-center gap-2">
+                    <p className="text-2xl font-extrabold tracking-tight text-foreground">
+                      {formatEUR(Math.max(grupo.fondo_comun_total - grupo.fondoComunGastado, 0))}
+                    </p>
+                    <span
+                      className="rounded-full bg-card/70 px-2 py-0.5 text-[11px] font-bold"
+                      style={{ color: PALETTE.lilaInk }}
+                    >
+                      {Math.round(fondoComunPct ?? 0)}%
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-muted-foreground">de {formatEUR(grupo.fondo_comun_total)}</p>
                   <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-card/70">
                     <div className="h-full rounded-full" style={{ width: `${fondoComunPct ?? 0}%`, backgroundColor: PALETTE.lila }} />
                   </div>
-                  <p className="mt-2 text-xs font-semibold" style={{ color: PALETTE.lilaInk }}>
+                  <p className="mt-2 text-xs text-muted-foreground">
                     {Math.round(fondoComunPct ?? 0)}% del fondo gastado
                   </p>
                 </>
