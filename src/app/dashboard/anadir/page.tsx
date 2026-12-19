@@ -1,4 +1,4 @@
-import { requireUserId } from "@/lib/data/queries";
+import { requireUserId, getGrupos } from "@/lib/data/queries";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getFreeAiTrialRemaining } from "@/lib/billing";
 import { AddExpense } from "@/components/dashboard/add-expense";
@@ -6,7 +6,7 @@ import { AddExpense } from "@/components/dashboard/add-expense";
 export default async function AnadirPage() {
   const userId = await requireUserId();
 
-  const [{ data }, aiTrial] = await Promise.all([
+  const [{ data }, aiTrial, gruposData] = await Promise.all([
     supabaseAdmin()
       .from("transactions")
       .select("category")
@@ -14,6 +14,7 @@ export default async function AnadirPage() {
       .eq("type", "income")
       .not("category", "is", null),
     getFreeAiTrialRemaining(userId),
+    getGrupos(userId),
   ]);
 
   const incomeCategories = Array.from(
@@ -24,5 +25,18 @@ export default async function AnadirPage() {
     ]),
   );
 
-  return <AddExpense incomeCategories={incomeCategories} aiTrial={aiTrial} />;
+  const grupos = gruposData.grupos.map((g) => ({
+    id: g.id,
+    name: g.name,
+    memberIds: g.members.filter((m) => m.status === "accepted").map((m) => m.user_id),
+  }));
+
+  return (
+    <AddExpense
+      incomeCategories={incomeCategories}
+      aiTrial={aiTrial}
+      grupos={grupos}
+      currentUserId={userId}
+    />
+  );
 }

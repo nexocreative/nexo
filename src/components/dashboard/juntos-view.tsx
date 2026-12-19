@@ -1,5 +1,6 @@
 "use client";
 
+import { aiFetch } from "@/lib/ai-fetch";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -246,7 +247,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/ticket", { method: "POST", body: fd });
+      const res = await aiFetch("/api/ticket", fd);
       const json = await res.json();
       if (!gastoMountedRef.current) return;
       if (!res.ok) {
@@ -296,7 +297,7 @@ export function GrupoBody({ grupo, currentUserId, aiTrial }: { grupo: GrupoConDe
     try {
       const fd = new FormData();
       fd.append("file", blob, "audio.webm");
-      const res = await fetch("/api/voice", { method: "POST", body: fd });
+      const res = await aiFetch("/api/voice", fd);
       const json = await res.json();
       if (!gastoMountedRef.current) return;
       if (!res.ok) {

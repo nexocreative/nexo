@@ -1,5 +1,6 @@
 "use client";
 
+import { aiFetch } from "@/lib/ai-fetch";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -726,6 +727,8 @@ function AddExpenseCard({
   // análisis, libera el micrófono y evita setState sobre un componente ya
   // desmontado.
   React.useEffect(() => {
+    // Hay que reactivarlo: en desarrollo React monta, desmonta y vuelve a montar.
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       const mr = mediaRecorderRef.current;
@@ -747,7 +750,7 @@ function AddExpenseCard({
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/ticket", { method: "POST", body: fd });
+      const res = await aiFetch("/api/ticket", fd);
       const json = await res.json();
       if (!mountedRef.current) return;
       if (!res.ok) { toast.error(json.error ?? "No se pudo analizar el ticket"); return; }
@@ -789,7 +792,7 @@ function AddExpenseCard({
     try {
       const fd = new FormData();
       fd.append("file", blob, "audio.webm");
-      const res = await fetch("/api/voice", { method: "POST", body: fd });
+      const res = await aiFetch("/api/voice", fd);
       const json = await res.json();
       if (!mountedRef.current) return;
       if (!res.ok) { toast.error(json.error ?? "No se pudo procesar la voz"); return; }

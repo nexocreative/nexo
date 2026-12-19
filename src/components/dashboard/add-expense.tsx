@@ -1,16 +1,18 @@
 "use client";
 
+import { aiFetch } from "@/lib/ai-fetch";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Camera, Mic, PenLine, Receipt, Check, Upload, Loader2, Square, TrendingUp, FileSpreadsheet, ArrowLeft, Lock, Plus, Repeat, ChevronDown } from "lucide-react";
+import { Camera, Mic, PenLine, Receipt, Check, Upload, Loader2, Square, TrendingUp, FileSpreadsheet, ArrowLeft, Lock, Plus, Repeat, ChevronDown, Users } from "lucide-react";
 import { PALETTE, getCategory } from "@/lib/constants";
 import { CategoryIcon } from "@/components/dashboard/category-icon";
 import { useCategories } from "@/components/dashboard/categories-provider";
 import { CategoryFormDialog } from "@/components/dashboard/category-form-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Switch } from "@/components/ui/switch";
+import { FormSelect } from "@/components/dashboard/form-select";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -18,7 +20,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { ImportarSection } from "@/components/dashboard/import-section";
-import { createTransaction, createIncome, createRecurring, type BudgetAlert } from "@/app/dashboard/actions";
+import { createTransaction, createIncome, createRecurring, addGrupoGasto, type BudgetAlert } from "@/app/dashboard/actions";
 import { formatEUR, todayLocalISO } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { upgradeToast } from "@/lib/upgrade-toast";
@@ -62,6 +64,13 @@ function AiTrialLocked({ label }: { label: string }) {
 }
 
 const NEW_CATEGORY = "__new__";
+
+/** Grupo de "En conjunto" al que, opcionalmente, también se añade el movimiento. */
+export interface JuntoGrupoOption {
+  id: string;
+  name: string;
+  memberIds: string[];
+}
 
 /** Día del mes (1-31) a partir de una fecha "YYYY-MM-DD", para usarlo como día por defecto de un movimiento fijo. */
 function dayFromISO(iso: string): number {
@@ -115,6 +124,48 @@ function FixedToggle({
   );
 }
 
+/** Interruptor "Movimiento en conjunto" + selector de grupo, para añadir el gasto también a un grupo de "En conjunto". */
+function JuntoToggle({
+  checked,
+  onCheckedChange,
+  grupoId,
+  onGrupoChange,
+  grupos,
+}: {
+  checked: boolean;
+  onCheckedChange: (v: boolean) => void;
+  grupoId: string;
+  onGrupoChange: (v: string) => void;
+  grupos: JuntoGrupoOption[];
+}) {
+  return (
+    <div className="rounded-xl border border-border/60 bg-muted/30 p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
+            <Users className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-foreground">Movimiento en conjunto</p>
+            <p className="text-xs text-muted-foreground">Se añadirá también al grupo que elijas</p>
+          </div>
+        </div>
+        <Switch checked={checked} onCheckedChange={onCheckedChange} />
+      </div>
+      {checked && (
+        <div className="mt-3">
+          <FormSelect
+            value={grupoId}
+            onValueChange={onGrupoChange}
+            options={grupos.map((g) => ({ value: g.id, label: g.name }))}
+            placeholder="Elige un grupo"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 const expenseMethods: { key: ExpenseMethod; title: string; desc: string; icon: typeof Camera; bg: string; fg: string }[] = [
   { key: "photo", title: "Foto Ticket", desc: "La IA extrae los datos del recibo.", icon: Camera, bg: PALETTE.mintSoft, fg: PALETTE.mintInk },
   { key: "voice", title: "Por Voz", desc: "La IA transcribe y estructura los datos.", icon: Mic, bg: PALETTE.lilaSoft, fg: PALETTE.lilaInk },
@@ -126,7 +177,17 @@ const incomeMethods: { key: IncomeMethod; title: string; desc: string; icon: typ
   { key: "manual", title: "Manual", desc: "Introduce los detalles paso a paso.", icon: PenLine, bg: PALETTE.peachSoft, fg: PALETTE.peachInk },
 ];
 
-export function AddExpense({ incomeCategories, aiTrial }: { incomeCategories: string[]; aiTrial: AiTrial }) {
+export function AddExpense({
+  incomeCategories,
+  aiTrial,
+  grupos,
+  currentUserId,
+}: {
+  incomeCategories: string[];
+  aiTrial: AiTrial;
+  grupos: JuntoGrupoOption[];
+  currentUserId: string;
+}) {
   const [tab, setTab] = React.useState<"gastos" | "ingresos" | "importar">("gastos");
 
   return (
@@ -174,7 +235,7 @@ export function AddExpense({ incomeCategories, aiTrial }: { incomeCategories: st
       </div>
 
       {tab === "gastos" ? (
-        <GastosSection aiTrial={aiTrial} />
+        <GastosSection aiTrial={aiTrial} grupos={grupos} currentUserId={currentUserId} />
       ) : tab === "ingresos" ? (
         <IngresosSection incomeCategories={incomeCategories} aiTrial={aiTrial} />
       ) : (
@@ -184,7 +245,7 @@ export function AddExpense({ incomeCategories, aiTrial }: { incomeCategories: st
   );
 }
 
-function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
+function GastosSection({ aiTrial, grupos, currentUserId }: { aiTrial: AiTrial; grupos: JuntoGrupoOption[]; currentUserId: string }) {
   const router = useRouter();
   const categories = useCategories();
   const [method, setMethod] = React.useState<ExpenseMethod>("manual");
@@ -198,6 +259,8 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
   const [analyzing, setAnalyzing] = React.useState(false);
   const [fixed, setFixed] = React.useState(false);
   const [fixedDay, setFixedDay] = React.useState(String(dayFromISO(todayLocalISO())));
+  const [junto, setJunto] = React.useState(false);
+  const [juntoGrupoId, setJuntoGrupoId] = React.useState(grupos[0]?.id ?? "");
   const [receiptPath, setReceiptPath] = React.useState<string | null>(null);
   const [preview, setPreview] = React.useState<string | null>(null);
   const [recording, setRecording] = React.useState(false);
@@ -212,6 +275,8 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
   // libera el micrófono en vez de dejarlo "escuchando" en segundo plano; y evita
   // setState sobre un componente ya desmontado si la IA sigue analizando.
   React.useEffect(() => {
+    // Hay que reactivarlo: en desarrollo React monta, desmonta y vuelve a montar.
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       const mr = mediaRecorderRef.current;
@@ -240,7 +305,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/ticket", { method: "POST", body: fd });
+      const res = await aiFetch("/api/ticket", fd);
       const json = await res.json();
       if (!mountedRef.current) return;
       if (!res.ok) {
@@ -287,7 +352,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
     try {
       const fd = new FormData();
       fd.append("file", blob, "audio.webm");
-      const res = await fetch("/api/voice", { method: "POST", body: fd });
+      const res = await aiFetch("/api/voice", fd);
       const json = await res.json();
       if (!mountedRef.current) return;
       if (!res.ok) {
@@ -312,6 +377,7 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
   async function confirm() {
     if (!amount || Number(amount) <= 0) { toast.error("Indica un importe válido"); return; }
     if (fixed && !merchant.trim()) { toast.error("Indica un comercio o concepto para hacerlo fijo"); return; }
+    if (!fixed && junto && !juntoGrupoId) { toast.error("Elige un grupo"); return; }
     setPending(true);
     try {
       const res = fixed
@@ -332,6 +398,22 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
             receipt_url: receiptPath,
           });
       if (res.ok) {
+        if (!fixed && junto && juntoGrupoId) {
+          const grupo = grupos.find((g) => g.id === juntoGrupoId);
+          const participantIds = grupo && !grupo.memberIds.includes(currentUserId)
+            ? [...grupo.memberIds, currentUserId]
+            : grupo?.memberIds ?? [currentUserId];
+          const grupoRes = await addGrupoGasto({
+            grupoId: juntoGrupoId,
+            description: merchant.trim() || getCategory(category, categories).label,
+            amount: Number(amount),
+            occurredAt: date,
+            paidBy: currentUserId,
+            tipo: "repartido",
+            participantIds,
+          });
+          if (!grupoRes.ok) toast.error(`Gasto guardado, pero no se pudo añadir al grupo: ${grupoRes.error}`);
+        }
         toast.success(fixed ? "Gasto fijo añadido" : "Gasto registrado");
         if (!fixed) notifyBudgetAlerts((res as { alerts?: BudgetAlert[] }).alerts);
         router.push("/dashboard/movimientos");
@@ -478,6 +560,9 @@ function GastosSection({ aiTrial }: { aiTrial: AiTrial }) {
                 <label htmlFor="gasto-fecha" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha</label>
                 <DatePicker id="gasto-fecha" value={date} onChange={setDate} className="mt-1.5" />
               </div>
+              {grupos.length > 0 && (
+                <JuntoToggle checked={junto} onCheckedChange={setJunto} grupoId={juntoGrupoId} onGrupoChange={setJuntoGrupoId} grupos={grupos} />
+              )}
               <FixedToggle checked={fixed} onCheckedChange={setFixed} day={fixedDay} onDayChange={setFixedDay} />
             </>
           )}
@@ -588,6 +673,8 @@ function IngresosSection({ incomeCategories, aiTrial }: { incomeCategories: stri
   // libera el micrófono en vez de dejarlo "escuchando" en segundo plano; y evita
   // setState sobre un componente ya desmontado si la IA sigue analizando.
   React.useEffect(() => {
+    // Hay que reactivarlo: en desarrollo React monta, desmonta y vuelve a montar.
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       const mr = mediaRecorderRef.current;
@@ -628,7 +715,7 @@ function IngresosSection({ incomeCategories, aiTrial }: { incomeCategories: stri
     try {
       const fd = new FormData();
       fd.append("file", blob, "audio.webm");
-      const res = await fetch("/api/voice", { method: "POST", body: fd });
+      const res = await aiFetch("/api/voice", fd);
       const json = await res.json();
       if (!mountedRef.current) return;
       if (!res.ok) {

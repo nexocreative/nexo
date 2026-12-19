@@ -1,5 +1,6 @@
 "use client";
 
+import { aiFetch } from "@/lib/ai-fetch";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -73,7 +74,7 @@ export function ImportarSection({ remainingTrial }: { remainingTrial: number | n
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/import", { method: "POST", body: fd });
+      const res = await aiFetch("/api/import", fd);
       const json = await res.json();
       if (!res.ok) {
         if (json.upgradeRequired) upgradeToast(json.error, router);
